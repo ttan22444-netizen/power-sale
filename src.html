@@ -91,9 +91,10 @@
     <div class="photo" id="photoBox"></div>
     <div id="aiBox"></div>
     <div class="grid" style="margin-top:10px">
-      <div><label>kWH- (ขายออก) · อ่านจากรูป</label><input id="fMinus" readonly placeholder="รอรูป"></div>
-      <div><label>kWH+ (รับเข้า) · อ่านจากรูป</label><input id="fPlus" readonly placeholder="รอรูป"></div>
+      <div><label>kWH- (ขายออก) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fMinus" readonly placeholder="รอรูป" inputmode="numeric"></div>
+      <div><label>kWH+ (รับเข้า) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fPlus" readonly placeholder="รอรูป" inputmode="numeric"></div>
     </div>
+    <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button></div>
     <div id="reasonBox" style="display:none;margin-top:10px">
       <label>⚠️ มีไฟรับเข้า — ต้องระบุเหตุผล</label>
       <div class="reasons" id="reasonBtns"></div>
@@ -246,14 +247,20 @@ const SLOTS = Array.from({length:12},(_,i)=>String(i*2).padStart(2,"0")+":00");
 $("fTime").innerHTML = SLOTS.map(s=>`<option>${s}</option>`).join("");
 const shiftOf = t => { const h=+t.slice(0,2); return h<8 ? "กะดึก (23–08)" : h<16 ? "กะเช้า (07–16)" : "กะบ่าย (15–24)"; };
 $("reasonBtns").innerHTML = REASONS.map(r=>`<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join("");
-let editingId=null, editRow=null, photo=null /*{blob,url}*/, ai=null /*{minus,plus,raw}*/, reason=null, lastReport=null;
+let editingId=null, editRow=null, photo=null /*{blob,url}*/, ai=null /*{minus,plus,raw}*/, reason=null, lastReport=null, manual=false;
+function setManual(on){
+  manual=on; $("manualRow").style.display=on?"":"none";
+  ["fMinus","fPlus"].forEach(id=>{ $(id).readOnly=!on; $(id).placeholder=on?"พิมพ์ตามรูป":"รอรูป"; });
+  document.querySelectorAll(".srcLbl").forEach(x=>x.textContent=on?"พิมพ์เอง (AI ใช้ไม่ได้ชั่วคราว)":"อ่านจากรูป");
+}
+const numIn=id=>parseInt(String($(id).value).replace(/[^0-9]/g,""),10);
 
 function resetForm(){
   editingId=null; editRow=null; photo=null; ai=null; reason=null;
   $("fDate").value=today();
   const h=new Date().getHours(); $("fTime").value=SLOTS[Math.floor(h/2)];
   $("fShift").value=shiftOf($("fTime").value);
-  $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
+  setManual(false); $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
   $("reasonText").value=""; setReason(null); $("reasonBox").style.display="none";
   $("formTitle").textContent="บันทึกค่ามิเตอร์ (ถ่ายรูปจอ SCADA)"; $("formCard").classList.remove("editing");
   $("btnCancel").style.display="none"; updateNeed(); checkSave();
@@ -289,7 +296,7 @@ async function toJpeg(file,max=2200,q=0.88){
 const b64 = blob => new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
 
 async function takePhoto(file){
-  ai=null; $("fMinus").value=""; $("fPlus").value=""; checkSave();
+  ai=null; setManual(false); $("fMinus").value=""; $("fPlus").value=""; checkSave();
   const j=await toJpeg(file); photo={blob:j.blob,url:URL.createObjectURL(j.blob)};
   $("photoBox").innerHTML=`<img src="${photo.url}" alt="รูปจอ">`;
   if(j.bright<45){ aiMsg("❌ รูปมืดเกินไป — เปิดแฟลชหรือเข้าใกล้จอแล้วถ่ายใหม่","bad"); photo=null; return; }
@@ -299,19 +306,28 @@ async function takePhoto(file){
     const res=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY},
       body:JSON.stringify({image:await b64(j.blob),media_type:"image/jpeg"})});
     const out=await res.json().catch(()=>({error:"HTTP "+res.status}));
-    if(!res.ok||out.error) throw new Error(out.error||out.msg||out.message||("HTTP "+res.status));
+    if(!res.ok||out.error){ const e=new Error(out.error||out.msg||out.message||("HTTP "+res.status)); e.down=res.status>=429; throw e; }
     evaluate(out);
   }catch(err){
-    aiMsg("❌ ระบบ AI อ่านรูปไม่ได้: "+esc(err.message)+"\nลองใหม่อีกครั้ง ถ้ายังไม่ได้แจ้งผู้ดูแลเว็บ","bad"); photo=null;
+    if(err.down!==false){ // AI ใช้ไม่ได้ (โควตาหมด/ล่ม/เน็ต) → ใช้รูปเดิม แล้วพิมพ์ตัวเลขเอง
+      setManual(true);
+      aiMsg("⚠️ ระบบ AI ใช้ไม่ได้ชั่วคราว ("+esc(err.message).slice(0,120)+")\nรูปนี้ใช้ได้ — พิมพ์ kWH- และ kWH+ แถวเวลา "+$("needRow").textContent+" ตามรูป แล้วกด ✔️ ตรวจตัวเลข","bad");
+    } else { aiMsg("❌ ส่งรูปไม่สำเร็จ: "+esc(err.message)+"\nลองใหม่อีกครั้ง","bad"); photo=null; }
   }
   $("btnCam").disabled=false;
 }
+$("btnManual").onclick=()=>{
+  const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${$("fTime").value}`, mi=numIn("fMinus"), pl=numIn("fPlus");
+  if(!Number.isFinite(mi)||!Number.isFinite(pl)) return aiMsg("❌ พิมพ์ kWH- และ kWH+ ให้ครบ (ตัวเลขเต็ม ไม่มีทศนิยม)","bad");
+  if(String(mi).length<6||String(pl).length<6) return aiMsg("❌ ตัวเลขสั้นผิดปกติ ตรวจกับรูปอีกครั้ง","bad");
+  evaluate({quality:"ok",manual:true,rows:[{hour:need,kwh_minus:mi,kwh_plus:pl,confident:true}]});
+};
 function prevRow(t){ return [...rows].reverse().find(r=>ts(r)<t && r.id!==editingId); }
 function evaluate(out){
-  ai={raw:out}; $("fMinus").value=""; $("fPlus").value="";
+  ai={raw:out}; if(!manual){ $("fMinus").value=""; $("fPlus").value=""; }
   const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${$("fTime").value}`;
   const norm=h=>String(h||"").replace(/[\[\]]/g,"").replace(/\s+/g," ").trim();
-  const bad=t=>{ aiMsg(t+"\n\n👉 กด 📷 ถ่ายรูปใหม่","bad"); ai={raw:out}; checkSave(); };
+  const bad=t=>{ aiMsg(t+(manual?"\n\n👉 ตรวจตัวเลข/เวลาที่พิมพ์ให้ตรงกับรูป":"\n\n👉 กด 📷 ถ่ายรูปใหม่"),"bad"); ai={raw:out}; checkSave(); };
   if(out.quality && out.quality!=="ok") return bad({blurry:"❌ รูปเบลอ อ่านตัวเลขไม่ชัด",dark:"❌ รูปมืดเกินไป",not_scada:"❌ ไม่ใช่หน้าจอ Measuring Data Log"}[out.quality]||"❌ รูปไม่ชัด");
   const list=(out.rows||[]);
   const row=list.find(r=>norm(r.hour)===need);
@@ -321,7 +337,7 @@ function evaluate(out){
   }
   if(row.confident===false || !Number.isFinite(+row.kwh_minus) || !Number.isFinite(+row.kwh_plus)) return bad(`❌ ตัวเลขแถว ${need} ไม่ชัด อ่านไม่ครบทุกหลัก`);
   const minus=+row.kwh_minus, plus=+row.kwh_plus, t=tsOf(d,$("fTime").value), prev=prevRow(t);
-  let note=`✅ อ่านได้: แถว [${need}]\nkWH- = ${minus.toLocaleString()} · kWH+ = ${plus.toLocaleString()}`;
+  let note=`${manual?"✅ ตัวเลขที่พิมพ์ผ่านการตรวจ":"✅ อ่านได้"}: แถว [${need}]\nkWH- = ${minus.toLocaleString()} · kWH+ = ${plus.toLocaleString()}`;
   if(prev){
     const mwh=(minus-prev.meter_kwh)/1000, h=(t-ts(prev))/3.6e6, mw=h>0?mwh/h:0;
     if(minus<prev.meter_kwh) return bad(`❌ kWH- (${minus.toLocaleString()}) น้อยกว่าครั้งก่อน ${prev.rec_time} (${(+prev.meter_kwh).toLocaleString()})\nตัวเลขหรือเวลาอาจผิด`);
@@ -332,7 +348,7 @@ function evaluate(out){
     $("reasonBox").style.display = imp>0 ? "" : "none";
     if(imp>0) note+=`\n⚠️ มีไฟรับเข้า ${f(imp,3)} MWh — เลือกเหตุผลด้านล่าง`;
   } else { note+="\n(ไม่มีค่าก่อนหน้าให้เทียบ)"; $("reasonBox").style.display="none"; }
-  ai={minus,plus,raw:out}; $("fMinus").value=minus.toLocaleString(); $("fPlus").value=plus.toLocaleString();
+  ai={minus,plus,raw:out}; if(manual) setManual(false), $("manualRow").style.display="none"; $("fMinus").value=minus.toLocaleString(); $("fPlus").value=plus.toLocaleString();
   aiMsg(note,"ok"); checkSave();
 }
 function reasonText(){ const t=$("reasonText").value.trim(); return reason ? (reason==="อื่นๆ"? t : reason+(t?" — "+t:"")) : ""; }

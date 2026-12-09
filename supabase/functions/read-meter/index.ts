@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     const akey = Deno.env.get("ANTHROPIC_API_KEY");
     if (gkey) {
       // Google Gemini (ฟรี) — ลองชื่อรุ่นตามลำดับ
-      const models = [Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean);
+      const models = [Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest"].filter(Boolean);
       let lastErr = "";
       for (const model of models) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
         lastErr = j?.error?.message || `Gemini HTTP ${r.status}`;
         if (r.status !== 404 && r.status !== 400) break;
       }
-      if (lastErr) return json({ error: lastErr }, 502);
+      if (lastErr) return json({ error: lastErr, code: /quota|exhaust|rate/i.test(lastErr) ? "quota" : "ai_down" }, /quota|exhaust|rate/i.test(lastErr) ? 429 : 502);
     } else if (akey) {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
