@@ -62,7 +62,7 @@
       <div><label>วันที่</label><input type="date" id="fDate"></div>
       <div><label>เวลา (ทุก 2 ชม.)</label><select id="fTime"></select></div>
       <div><label>กะ</label><select id="fShift">
-        <option>กะดึก (00–08)</option><option>กะเช้า (08–16)</option><option>กะบ่าย (16–24)</option>
+        <option>กะดึก (23–08)</option><option>กะเช้า (07–16)</option><option>กะบ่าย (15–24)</option>
       </select></div>
       <div><label>เลขมิเตอร์ kWh (ค่าอ่าน)</label><input type="number" inputmode="decimal" step="any" id="fMeter" class="meter" placeholder="0"></div>
     </div>
@@ -109,7 +109,7 @@ const SLOTS = Array.from({length:12}, (_,i) => String(i*2).padStart(2,"0")+":00"
 $("fTime").innerHTML = SLOTS.map(s => `<option>${s}</option>`).join("");
 
 const today = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
-const shiftOf = t => { const h=+t.slice(0,2); return h<8 ? "กะดึก (00–08)" : h<16 ? "กะเช้า (08–16)" : "กะบ่าย (16–24)"; };
+const shiftOf = t => { const h=+t.slice(0,2); return h<8 ? "กะดึก (23–08)" : h<16 ? "กะเช้า (07–16)" : "กะบ่าย (15–24)"; };
 const fmt = n => n==null||isNaN(n) ? "–" : Number(n).toLocaleString("th-TH",{maximumFractionDigits:2});
 const esc = s => String(s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
