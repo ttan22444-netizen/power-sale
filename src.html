@@ -216,6 +216,12 @@ const today = () => iso(new Date());
 const addDays = (s,n) => { const d=new Date(s+"T00:00:00"); d.setDate(d.getDate()+n); return iso(d); };
 const tsOf = (d,t) => new Date(d+"T"+t+":00").getTime();
 const ts = r => tsOf(r.rec_date, r.rec_time);
+// MW เฉลี่ยของแต่ละชั่วโมง 00–23 ของวัน d: ชั่วโมง h อยู่ในช่วงของบันทึกที่ครอบ [h, h+1) (เวลาก่อนหน้า → เวลาบันทึก)
+function hourlyMW(d){
+  return Array.from({length:24},(_,h)=>{ const s0=tsOf(d,String(h).padStart(2,"0")+":00"), e0=s0+3.6e6;
+    const r=rows.find(r=>r.mw!=null&&r.hrs>0&&ts(r)>=e0&&ts(r)-r.hrs*3.6e6<=s0);
+    return r?{mw:r.mw,rec:r}:null; });
+}
 const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
 const monthName = ym => MONTHS[+ym.slice(5,7)-1]+" "+ym.slice(0,4);
 const dmy = d => `${d.slice(8)}/${d.slice(5,7)}/${d.slice(0,4)}`;
@@ -627,14 +633,15 @@ async function makeReport(d,t){
     txt(lb,584,y,22,"#1d2430","600"); txt(`${f(v,2)} / ${f(tg,0)} MWh`,1536,y,24,"#1d2430","700","right");
     barH(584,y+16,952,p,p>=1?"#14864a":"#c0392b"); txt(`${f(p*100,1)}%`,1536,y+52,20,p>=1?"#14864a":"#c0392b","600","right");
   });
-  // กราฟราย 2 ชม.
-  box(40,500,940,370,"#fff"); txt(`ขายราย 2 ชม. วันที่ ${dmy(d)} (MWh) · เส้นเป้า 6`,64,542,22,"#6b7684","600");
-  const dayRows=Object.fromEntries(rows.filter(x=>x.rec_date===d).map(x=>[x.rec_time,x]));
-  const cx=80,cy=830,ch=250,cw=880/12, maxV=Math.max(8,...SLOTS.map(s=>dayRows[s]?.mwh||0));
-  g.strokeStyle="#c0392b"; g.setLineDash([8,6]); g.lineWidth=2; const ty=cy-ch*(6/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+880,ty); g.stroke(); g.setLineDash([]);
-  SLOTS.forEach((s,i)=>{ const v=dayRows[s]?.mwh, x=cx+i*cw+8;
-    if(v!=null){ const h=ch*Math.max(0,v)/maxV; box(x,cy-h,cw-16,h||2,v>=6?"#14864a":"#c0392b"); txt(f(v,1),x+(cw-16)/2,cy-h-8,16,"#1d2430","600","center"); }
-    txt(s.slice(0,2),x+(cw-16)/2,cy+26,16,s===t?"#0b6bcb":"#6b7684",s===t?"700":"400","center"); });
+  // กราฟรายชั่วโมง (MW เฉลี่ย) — ค่ามิเตอร์ทุก 2 ชม. เฉลี่ยลงแต่ละชั่วโมงตามเวลาจริง
+  box(40,500,940,370,"#fff"); txt(`กำลังขายเฉลี่ยรายชั่วโมง วันที่ ${dmy(d)} (MW) · เส้นเป้า ${TARGET_HR} MW`,64,542,22,"#6b7684","600");
+  const hrs=hourlyMW(d), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
+  const cx=80,cy=830,ch=250,cw=880/24, maxV=Math.max(5,...hrs.map(h=>h?h.mw:0))*1.1;
+  g.strokeStyle="#c0392b"; g.setLineDash([8,6]); g.lineWidth=2; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+880,ty); g.stroke(); g.setLineDash([]);
+  txt(`${TARGET_HR} MW`,cx+880,ty-6,14,"#c0392b","600","right");
+  hrs.forEach((h,i)=>{ const x=cx+i*cw+4, bw=cw-8;
+    if(h){ const v=h.mw, hh=ch*Math.max(0,v)/maxV; box(x,cy-hh,bw,hh||2,v>=TARGET_HR?"#14864a":"#c0392b"); txt(f(v,1),x+bw/2,cy-hh-6,13,"#1d2430","600","center"); }
+    txt(String(i).padStart(2,"0"),x+bw/2,cy+24,13,cur.has(i)?"#0b6bcb":"#6b7684",cur.has(i)?"700":"400","center"); });
   // เช็คชื่อ
   box(1000,500,560,370,"#fff");
   const ss=slotShift(d,t); let att=[], st="";
