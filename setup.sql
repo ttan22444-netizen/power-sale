@@ -24,3 +24,22 @@ insert into storage.buckets (id, name, public) values ('power-sale', 'power-sale
 on conflict (id) do nothing;
 create policy "ps_img_read"   on storage.objects for select to anon using (bucket_id = 'power-sale');
 create policy "ps_img_upload" on storage.objects for insert to anon with check (bucket_id = 'power-sale');
+
+-- 4) ตารางเช็คชื่อเริ่มกะ (เพิ่ม 10 ธ.ค. 2026) — อ่าน/เพิ่ม/แก้ไขได้ ลบไม่ได้
+create table if not exists public.attendance (
+  id          bigint generated always as identity primary key,
+  att_date    date        not null,
+  shift_start text        not null,          -- 07:00 / 15:00 / 19:00 / 23:00
+  emp_id      text        not null,
+  emp_name    text,
+  status      text        not null,          -- มา / สาย / ลา / ขาด
+  note        text,
+  checked_by  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (att_date, shift_start, emp_id)
+);
+alter table public.attendance enable row level security;
+create policy "att_read"   on public.attendance for select to anon using (true);
+create policy "att_insert" on public.attendance for insert to anon with check (true);
+create policy "att_update" on public.attendance for update to anon using (true) with check (true);
