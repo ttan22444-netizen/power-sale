@@ -94,6 +94,8 @@
       <div><label>kWH- (ขายออก) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fMinus" readonly placeholder="รอรูป" inputmode="numeric"></div>
       <div><label>kWH+ (รับเข้า) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fPlus" readonly placeholder="รอรูป" inputmode="numeric"></div>
     </div>
+    <label id="confirmRow" style="display:none;margin-top:10px;font-size:15px;color:var(--ink);background:#fff8e1;border-radius:8px;padding:10px">
+      <input type="checkbox" id="fConfirm" style="width:auto;margin-right:8px;transform:scale(1.4)"> ดูรูปแล้ว ตัวเลข kWH- / kWH+ ตรงกับแถว <b id="confirmRowTime"></b> ในรูปจริง</label>
     <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button></div>
     <div id="reasonBox" style="display:none;margin-top:10px">
       <label>⚠️ มีไฟรับเข้า — ต้องระบุเหตุผล</label>
@@ -260,7 +262,7 @@ function resetForm(){
   $("fDate").value=today();
   const h=new Date().getHours(); $("fTime").value=SLOTS[Math.floor(h/2)];
   $("fShift").value=shiftOf($("fTime").value);
-  setManual(false); $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
+  setManual(false); $("confirmRow").style.display="none"; $("fConfirm").checked=false; $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
   $("reasonText").value=""; setReason(null); $("reasonBox").style.display="none";
   $("formTitle").textContent="บันทึกค่ามิเตอร์ (ถ่ายรูปจอ SCADA)"; $("formCard").classList.remove("editing");
   $("btnCancel").style.display="none"; updateNeed(); checkSave();
@@ -271,7 +273,7 @@ $("fDate").onchange=slotChanged;
 function slotChanged(){ updateNeed(); if(photo && ai?.raw) evaluate(ai.raw); }
 function setReason(r){ reason=r; document.querySelectorAll("#reasonBtns button").forEach(b=>b.classList.toggle("on",b.dataset.r===r)); checkSave(); }
 $("reasonBtns").onclick=e=>{ const b=e.target.closest("button"); if(b) setReason(reason===b.dataset.r?null:b.dataset.r); };
-$("reasonText").oninput=checkSave;
+$("reasonText").oninput=checkSave; $("fConfirm").onchange=checkSave;
 const say=(t,c="")=>{ $("msg").textContent=t; $("msg").className="msg "+c; };
 const aiMsg=(t,c)=>{ $("aiBox").innerHTML=`<div class="alert ${c}">${t}</div>`; };
 
@@ -296,9 +298,9 @@ async function toJpeg(file,max=2200,q=0.88){
 const b64 = blob => new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
 
 async function takePhoto(file){
-  ai=null; setManual(false); $("fMinus").value=""; $("fPlus").value=""; checkSave();
+  ai=null; setManual(false); $("confirmRow").style.display="none"; $("fMinus").value=""; $("fPlus").value=""; checkSave();
   const j=await toJpeg(file); photo={blob:j.blob,url:URL.createObjectURL(j.blob)};
-  $("photoBox").innerHTML=`<img src="${photo.url}" alt="รูปจอ">`;
+  $("photoBox").innerHTML=`<img src="${photo.url}" alt="รูปจอ" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'"><div class="msg" style="color:var(--mut)">แตะรูปเพื่อขยาย</div>`;
   if(j.bright<45){ aiMsg("❌ รูปมืดเกินไป — เปิดแฟลชหรือเข้าใกล้จอแล้วถ่ายใหม่","bad"); photo=null; return; }
   aiMsg("⏳ กำลังให้ AI อ่านตัวเลขจากรูป… (อาจใช้เวลาถึง 1 นาที อย่าปิดหน้านี้)","info");
   $("btnCam").disabled=true;
@@ -327,7 +329,7 @@ function evaluate(out){
   ai={raw:out}; if(!manual){ $("fMinus").value=""; $("fPlus").value=""; }
   const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${$("fTime").value}`;
   const norm=h=>String(h||"").replace(/[\[\]]/g,"").replace(/\s+/g," ").trim();
-  const bad=t=>{ aiMsg(t+(manual?"\n\n👉 ตรวจตัวเลข/เวลาที่พิมพ์ให้ตรงกับรูป":"\n\n👉 กด 📷 ถ่ายรูปใหม่"),"bad"); ai={raw:out}; checkSave(); };
+  const bad=t=>{ $("confirmRow").style.display="none"; aiMsg(t+(manual?"\n\n👉 ตรวจตัวเลข/เวลาที่พิมพ์ให้ตรงกับรูป":"\n\n👉 กด 📷 ถ่ายรูปใหม่"),"bad"); ai={raw:out}; checkSave(); };
   if(out.quality && out.quality!=="ok") return bad({blurry:"❌ รูปเบลอ อ่านตัวเลขไม่ชัด",dark:"❌ รูปมืดเกินไป",not_scada:"❌ ไม่ใช่หน้าจอ Measuring Data Log"}[out.quality]||"❌ รูปไม่ชัด");
   const list=(out.rows||[]);
   // ตรวจความสอดคล้องทุกแถว: เวลาเรียงกัน kWH- ต้องไม่ลดลง และไม่เพิ่มเกิน 5 MW ระหว่างแถว (กัน AI อ่านเลื่อนแถว)
@@ -357,6 +359,7 @@ function evaluate(out){
     $("reasonBox").style.display = imp>0 ? "" : "none";
     if(imp>0) note+=`\n⚠️ มีไฟรับเข้า ${f(imp,3)} MWh — เลือกเหตุผลด้านล่าง`;
   } else { note+="\n(ไม่มีค่าก่อนหน้าให้เทียบ)"; $("reasonBox").style.display="none"; }
+  $("confirmRow").style.display=""; $("fConfirm").checked=false; $("confirmRowTime").textContent=$("fTime").value;
   ai={minus,plus,raw:out}; if(manual) setManual(false), $("manualRow").style.display="none"; $("fMinus").value=minus.toLocaleString(); $("fPlus").value=plus.toLocaleString();
   aiMsg(note,"ok"); checkSave();
 }
@@ -365,7 +368,8 @@ function checkSave(){
   const needR=$("reasonBox").style.display!=="none";
   const okReason=!needR || (reason && (reason!=="อื่นๆ" || $("reasonText").value.trim()));
   const editOnlyReason = editingId && !photo;
-  $("btnSave").disabled = !( (ai&&ai.minus!=null&&photo) || editOnlyReason ) || !okReason;
+  const okConfirm = !(ai&&ai.minus!=null&&photo) || $("fConfirm").checked;
+  $("btnSave").disabled = !( (ai&&ai.minus!=null&&photo) || editOnlyReason ) || !okReason || !okConfirm;
 }
 
 $("btnSave").onclick=async()=>{
