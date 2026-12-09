@@ -96,7 +96,7 @@
     </div>
     <label id="confirmRow" style="display:none;margin-top:10px;font-size:15px;color:var(--ink);background:#fff8e1;border-radius:8px;padding:10px">
       <input type="checkbox" id="fConfirm" style="width:auto;margin-right:8px;transform:scale(1.4)"> ดูรูปแล้ว ตัวเลข kWH- / kWH+ ตรงกับแถว <b id="confirmRowTime"></b> ในรูปจริง</label>
-    <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button></div>
+    <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button> <button id="btnRetryAI">🔄 ให้ AI อ่านอีกครั้ง</button></div>
     <div id="reasonBox" style="display:none;margin-top:10px">
       <label>⚠️ มีไฟรับเข้า — ต้องระบุเหตุผล</label>
       <div class="reasons" id="reasonBtns"></div>
@@ -302,22 +302,30 @@ async function takePhoto(file){
   const j=await toJpeg(file); photo={blob:j.blob,url:URL.createObjectURL(j.blob)};
   $("photoBox").innerHTML=`<img src="${photo.url}" alt="รูปจอ" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'"><div class="msg" style="color:var(--mut)">แตะรูปเพื่อขยาย</div>`;
   if(j.bright<45){ aiMsg("❌ รูปมืดเกินไป — เปิดแฟลชหรือเข้าใกล้จอแล้วถ่ายใหม่","bad"); photo=null; return; }
-  aiMsg("⏳ กำลังให้ AI อ่านตัวเลขจากรูป… (อาจใช้เวลาถึง 1 นาที อย่าปิดหน้านี้)","info");
-  $("btnCam").disabled=true;
+  photo.jpeg=j.blob;
+  await runAI();
+}
+async function runAI(){
+  if(!photo||!photo.jpeg) return;
+  setManual(false); $("manualRow").style.display="none";
+  aiMsg("⏳ กำลังให้ AI อ่านตัวเลขจากรูป… (ถ้า AI ยุ่ง ระบบจะลองใหม่/สลับรุ่นเอง อาจใช้เวลาถึง 2 นาที อย่าปิดหน้านี้)","info");
+  $("btnCam").disabled=true; $("btnRetryAI").disabled=true;
   try{
     const res=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY},
-      body:JSON.stringify({image:await b64(j.blob),media_type:"image/jpeg"})});
+      body:JSON.stringify({image:await b64(photo.jpeg),media_type:"image/jpeg"})});
     const out=await res.json().catch(()=>({error:"HTTP "+res.status}));
-    if(!res.ok||out.error){ const e=new Error(out.error||out.msg||out.message||("HTTP "+res.status)); e.down=res.status>=429; throw e; }
+    if(!res.ok||out.error){ const e=new Error(out.error||out.msg||out.message||("HTTP "+res.status)); e.down=res.status>=429; e.quota=out.code==="quota"; throw e; }
     evaluate(out);
   }catch(err){
-    if(err.down!==false){ // AI ใช้ไม่ได้ (โควตาหมด/ล่ม/เน็ต) → ใช้รูปเดิม แล้วพิมพ์ตัวเลขเอง
+    if(err.down!==false){ // AI ใช้ไม่ได้ (โควตาหมด/ล่ม/เน็ต) → ใช้รูปเดิม แล้วพิมพ์ตัวเลขเอง หรือกดให้ AI ลองอีกครั้ง
       setManual(true);
-      aiMsg("⚠️ ระบบ AI ใช้ไม่ได้ชั่วคราว ("+esc(err.message).slice(0,120)+")\nรูปนี้ใช้ได้ — พิมพ์ kWH- และ kWH+ แถวเวลา "+$("needRow").textContent+" ตามรูป แล้วกด ✔️ ตรวจตัวเลข","bad");
+      const why=err.quota?"โควตา AI ฟรีวันนี้หมด (รีเซ็ต 15:00)":"AI ยุ่ง/ใช้ไม่ได้ชั่วคราว — ลองแล้วทุกรุ่น";
+      aiMsg("⚠️ "+why+" ("+esc(err.message).slice(0,100)+")\nรูปนี้ใช้ได้ — พิมพ์ kWH- และ kWH+ แถวเวลา "+$("needRow").textContent+" ตามรูป แล้วกด ✔️ ตรวจตัวเลข\nหรือรอสักครู่แล้วกด 🔄 ให้ AI อ่านอีกครั้ง","bad");
     } else { aiMsg("❌ ส่งรูปไม่สำเร็จ: "+esc(err.message)+"\nลองใหม่อีกครั้ง","bad"); photo=null; }
   }
-  $("btnCam").disabled=false;
+  $("btnCam").disabled=false; $("btnRetryAI").disabled=false;
 }
+$("btnRetryAI").onclick=runAI;
 $("btnManual").onclick=()=>{
   const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${$("fTime").value}`, mi=numIn("fMinus"), pl=numIn("fPlus");
   if(!Number.isFinite(mi)||!Number.isFinite(pl)) return aiMsg("❌ พิมพ์ kWH- และ kWH+ ให้ครบ (ตัวเลขเต็ม ไม่มีทศนิยม)","bad");

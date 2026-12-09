@@ -24,28 +24,44 @@ Deno.serve(async (req) => {
     const { image, media_type } = await req.json();
     if (!image || typeof image !== "string") return json({ error: "no image" }, 400);
     if (image.length > 6_000_000) return json({ error: "image too large" }, 413);
-    let txt = "";
+    let txt = "", usedModel = "";
     const gkey = Deno.env.get("GEMINI_API_KEY");
     const akey = Deno.env.get("ANTHROPIC_API_KEY");
     if (gkey) {
-      // Google Gemini (ฟรี) — ลองชื่อรุ่นตามลำดับ
-      const models = [Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest"].filter(Boolean);
-      let lastErr = "";
-      for (const model of models) {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: "POST",
-          headers: { "x-goog-api-key": gkey, "content-type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ inline_data: { mime_type: media_type || "image/jpeg", data: image } }, { text: PROMPT }] }],
-            generationConfig: { temperature: 0, responseMimeType: "application/json" },
-          }),
-        });
-        const j = await r.json();
-        if (r.ok) { txt = (j.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || "").join(""); lastErr = ""; break; }
-        lastErr = j?.error?.message || `Gemini HTTP ${r.status}`;
-        if (r.status !== 404 && r.status !== 400) break;
+      // Google Gemini (ฟรี) — รุ่นหลักก่อน ถ้ายุ่ง (503) ลองใหม่ แล้วสลับรุ่นสำรอง (แต่ละรุ่นมีโควตาแยกกัน)
+      const models = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"].filter(Boolean))] as string[];
+      const t0 = Date.now(), DEADLINE = 120_000; // Supabase ตัดที่ 150 วินาที
+      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      let lastErr = "", lastStatus = 0;
+      outer: for (const model of models) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          if (Date.now() - t0 > DEADLINE) break outer;
+          let r: Response, j: any;
+          try {
+            r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+              method: "POST",
+              headers: { "x-goog-api-key": gkey, "content-type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ inline_data: { mime_type: media_type || "image/jpeg", data: image } }, { text: PROMPT }] }],
+                generationConfig: { temperature: 0, responseMimeType: "application/json" },
+              }),
+            });
+            j = await r.json().catch(() => ({}));
+          } catch (e) { lastErr = String(e); lastStatus = 503; await sleep(3000); continue; }
+          if (r.ok) {
+            txt = (j.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || "").join("");
+            if (txt) { usedModel = model; lastErr = ""; break outer; }
+            lastErr = "AI ไม่ตอบข้อความ"; lastStatus = 502; break; // ไปรุ่นถัดไป
+          }
+          lastErr = j?.error?.message || `Gemini HTTP ${r.status}`; lastStatus = r.status;
+          if (r.status === 503 || r.status === 500 || /high demand|overload|unavailable/i.test(lastErr)) { if (attempt < 2) await sleep(4000); continue; } // ยุ่ง → ลองซ้ำ 1 ครั้ง
+          break; // 404/400 (ไม่มีรุ่นนี้) หรือ 429 (โควตารุ่นนี้หมด) → ข้ามไปรุ่นถัดไป
+        }
       }
-      if (lastErr) return json({ error: lastErr, code: /quota|exhaust|rate/i.test(lastErr) ? "quota" : "ai_down" }, /quota|exhaust|rate/i.test(lastErr) ? 429 : 502);
+      if (lastErr || !txt) {
+        const quota = lastStatus === 429 || /quota|exhaust|rate/i.test(lastErr);
+        return json({ error: lastErr || "AI ไม่ตอบ", code: quota ? "quota" : "ai_down" }, quota ? 429 : 502);
+      }
     } else if (akey) {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
@@ -67,7 +83,9 @@ Deno.serve(async (req) => {
     }
     const m = txt.match(/\{[\s\S]*\}/);
     if (!m) return json({ error: "AI อ่านไม่ออก", raw: txt.slice(0, 300) }, 422);
-    return json(JSON.parse(m[0]));
+    const out = JSON.parse(m[0]);
+    if (usedModel) out.model = usedModel;
+    return json(out);
   } catch (e) {
     return json({ error: String(e) }, 500);
   }
