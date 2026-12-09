@@ -31,6 +31,10 @@
   .alert.bad{background:#fdecea;color:#8a1f15;border:1px solid #f3b8b1}
   .alert.ok{background:#e8f6ee;color:#0f5c33;border:1px solid #a9dcbe}
   .alert.info{background:#eef5fd;color:#0b4a8a;border:1px solid #bcd6f2}
+  .imgBtns{display:flex;gap:8px;margin-top:8px} .imgBtns button{flex:1;padding:12px;font-size:15px}
+  .dropZone{margin-top:8px;min-height:56px;border:2px dashed var(--line);border-radius:10px;padding:12px;color:var(--mut);font-size:14px;text-align:center;outline:none;overflow:hidden;caret-color:transparent}
+  .dropZone:empty:before{content:attr(data-ph)} .dropZone.over,.dropZone:focus{border-color:var(--pri);background:rgba(37,99,235,.06)}
+  .dropZone img{display:none}
   .photo img{max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line);margin-top:10px}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -86,8 +90,14 @@
     <div class="row">
       <button class="pri big" id="btnCam">📷 ถ่ายรูปจอ SCADA (Measuring Data Log)</button>
       <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="fFile" accept="image/*" hidden>
     </div>
-    <div class="msg" style="color:var(--mut)">ถ่ายให้เห็นแถวเวลา <b id="needRow">-</b> และคอลัมน์ kWH- / kWH+ ชัดเจน · วางรูป (Ctrl+V) ได้</div>
+    <div class="row imgBtns">
+      <button id="btnFile">🖼️ แนบไฟล์รูป</button>
+      <button id="btnPaste">📋 วางรูป</button>
+    </div>
+    <div class="dropZone" id="dropZone" contenteditable="true" inputmode="none" spellcheck="false" data-ph="📥 วางรูปตรงนี้ — กดค้างแล้วเลือก &quot;วาง&quot; · Ctrl+V · หรือลากไฟล์รูปมาวาง"></div>
+    <div class="msg" style="color:var(--mut)">ถ่ายให้เห็นแถวเวลา <b id="needRow">-</b> และคอลัมน์ kWH- / kWH+ ชัดเจน</div>
     <div class="photo" id="photoBox"></div>
     <div id="aiBox"></div>
     <div class="grid" style="margin-top:10px">
@@ -279,12 +289,33 @@ const aiMsg=(t,c)=>{ $("aiBox").innerHTML=`<div class="alert ${c}">${t}</div>`; 
 
 // ---------- รูป + AI ----------
 $("btnCam").onclick=()=>$("fCam").click();
-$("fCam").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhoto(x); };
+$("fCam").onchange=$("fFile").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhoto(x); };
+$("btnFile").onclick=()=>$("fFile").click();
+const busy=()=>$("btnCam").disabled;
+const imgFromList=items=>{ const x=[...(items||[])].find(i=>i.kind==="file"&&i.type.startsWith("image/")); return x?x.getAsFile():null; };
 document.addEventListener("paste",e=>{
   if(!$("tab-log").classList.contains("on")) return;
-  const x=[...(e.clipboardData?.items||[])].find(i=>i.kind==="file"&&i.type.startsWith("image/"));
-  if(x){ e.preventDefault(); takePhoto(x.getAsFile()); }
+  const f=imgFromList(e.clipboardData?.items);
+  if(f){ e.preventDefault(); if(!busy()) takePhoto(f); }
+  else if(e.target===$("dropZone")){ e.preventDefault(); aiMsg("❌ ในคลิปบอร์ดไม่มีรูป — คัดลอกรูปก่อน แล้ววางใหม่","bad"); }
 });
+// ช่องวางรูป: กันพิมพ์ข้อความ / เก็บกวาดสิ่งที่วางลงไป
+$("dropZone").addEventListener("beforeinput",e=>{ if(e.inputType!=="insertFromPaste") e.preventDefault(); });
+$("dropZone").addEventListener("input",()=>{ const z=$("dropZone"), im=z.querySelector("img");
+  if(im&&im.src&&!busy()) fetch(im.src).then(r=>r.blob()).then(b=>b.type.startsWith("image/")&&takePhoto(b)).catch(()=>{});
+  z.innerHTML=""; });
+["dragenter","dragover"].forEach(t=>$("dropZone").addEventListener(t,e=>{ e.preventDefault(); $("dropZone").classList.add("over"); }));
+["dragleave","drop"].forEach(t=>$("dropZone").addEventListener(t,()=>$("dropZone").classList.remove("over")));
+$("dropZone").addEventListener("drop",e=>{ e.preventDefault(); const f=[...(e.dataTransfer?.files||[])].find(f=>f.type.startsWith("image/"));
+  if(f){ if(!busy()) takePhoto(f); } else aiMsg("❌ ลากมาเฉพาะไฟล์รูป","bad"); });
+$("btnPaste").onclick=async()=>{
+  if(busy()) return;
+  try{
+    if(!navigator.clipboard?.read) throw new Error("x");
+    for(const it of await navigator.clipboard.read()){ const t=it.types.find(t=>t.startsWith("image/")); if(t){ takePhoto(await it.getType(t)); return; } }
+    aiMsg("❌ ในคลิปบอร์ดไม่มีรูป — คัดลอกรูปก่อน แล้วกด 📋 วางรูปใหม่","bad");
+  }catch(_){ $("dropZone").focus(); aiMsg("👉 เบราว์เซอร์นี้ไม่ให้ปุ่มอ่านคลิปบอร์ด — กดค้างที่ช่อง 📥 แล้วเลือก \"วาง\" แทน","info"); }
+};
 async function toJpeg(file,max=2200,q=0.88){
   const img=await createImageBitmap(file); const r=Math.min(1,max/Math.max(img.width,img.height));
   const c=document.createElement("canvas"); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r);
