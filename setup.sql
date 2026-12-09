@@ -1,0 +1,26 @@
+-- วางใน Supabase > SQL Editor แล้วกด Run (ครั้งเดียว)
+
+-- 1) ตารางข้อมูลขายไฟ
+create table if not exists public.power_sale (
+  id          bigint generated always as identity primary key,
+  rec_date    date        not null,
+  rec_time    text        not null,          -- 00:00, 02:00, ... 22:00
+  shift       text,
+  meter_kwh   numeric     not null,          -- ค่าอ่านมิเตอร์ kWh
+  images      jsonb       not null default '[]'::jsonb,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (rec_date, rec_time)
+);
+
+-- 2) สิทธิ์: ใครมีลิงค์ อ่าน/เพิ่ม/แก้ไขได้ — ลบไม่ได้ (ไม่มี policy delete)
+alter table public.power_sale enable row level security;
+create policy "ps_read"   on public.power_sale for select to anon using (true);
+create policy "ps_insert" on public.power_sale for insert to anon with check (true);
+create policy "ps_update" on public.power_sale for update to anon using (true) with check (true);
+
+-- 3) ที่เก็บรูป (public bucket) — อัปโหลด/ดูได้ ลบไม่ได้
+insert into storage.buckets (id, name, public) values ('power-sale', 'power-sale', true)
+on conflict (id) do nothing;
+create policy "ps_img_read"   on storage.objects for select to anon using (bucket_id = 'power-sale');
+create policy "ps_img_upload" on storage.objects for insert to anon with check (bucket_id = 'power-sale');

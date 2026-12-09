@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บันทึกขายไฟ kWh</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--bg:#f4f6f8;--card:#fff;--ink:#1d2430;--mut:#6b7684;--pri:#0b6bcb;--ok:#14864a;--bad:#c0392b;--line:#e2e6ea}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+  header{background:#0d2a4a;color:#fff;padding:14px 16px}
+  header h1{margin:0;font-size:20px}
+  header small{opacity:.8}
+  main{max-width:900px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 10px;font-size:17px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+  input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:16px;background:#fff}
+  .meter{font-size:22px;font-weight:600}
+  button{padding:10px 14px;border:0;border-radius:8px;font-size:15px;cursor:pointer;background:var(--line);color:var(--ink)}
+  button.pri{background:var(--pri);color:#fff}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .drop{border:2px dashed #b8c2cc;border-radius:10px;padding:16px;text-align:center;color:var(--mut);margin-top:10px;cursor:pointer}
+  .drop.on{border-color:var(--pri);background:#eef5fd}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .thumb{position:relative}
+  .thumb img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  .thumb b{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font-size:13px;cursor:pointer}
+  .msg{margin-top:8px;font-size:14px}
+  .msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--mut);font-weight:600;font-size:13px}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td img{width:44px;height:44px;object-fit:cover;border-radius:6px;margin:0 4px 4px 0;cursor:pointer}
+  .sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .sum div{background:#eef5fd;border-radius:10px;padding:10px 14px}
+  .sum b{display:block;font-size:20px}
+  .editing{background:#fff8e1}
+  #viewer{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:9}
+  #viewer img{max-width:95vw;max-height:92vh}
+  .setup{background:#fff3cd;border-color:#f0d58a}
+  code{background:#f1f1f1;padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ บันทึกขายไฟ (kWh)</h1>
+  <small>บันทึกค่ามิเตอร์ทุก 2 ชั่วโมง · ไม่ต้องล็อกอิน</small>
+</header>
+<main>
+  <div id="setup" class="card setup" style="display:none">
+    <b>ยังไม่ได้ตั้งค่า Supabase</b> — แก้ <code>SUPABASE_URL</code> และ <code>SUPABASE_ANON_KEY</code> ในไฟล์ index.html ก่อนใช้งาน
+  </div>
+
+  <div class="card" id="formCard">
+    <h2 id="formTitle">บันทึกค่าใหม่</h2>
+    <div class="grid">
+      <div><label>วันที่</label><input type="date" id="fDate"></div>
+      <div><label>เวลา (ทุก 2 ชม.)</label><select id="fTime"></select></div>
+      <div><label>กะ</label><select id="fShift">
+        <option>กะดึก (00–08)</option><option>กะเช้า (08–16)</option><option>กะบ่าย (16–24)</option>
+      </select></div>
+      <div><label>เลขมิเตอร์ kWh (ค่าอ่าน)</label><input type="number" inputmode="decimal" step="any" id="fMeter" class="meter" placeholder="0"></div>
+    </div>
+    <div class="drop" id="drop">📷 แตะเพื่อถ่าย/เลือกรูป · หรือ <b>วางรูป (Ctrl+V)</b> · หรือลากรูปมาวาง
+      <input type="file" id="fFile" accept="image/*" multiple hidden>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="row">
+      <button class="pri" id="btnSave">💾 บันทึก</button>
+      <button id="btnCancel" style="display:none">ยกเลิกแก้ไข</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>ข้อมูลที่บันทึก</h2>
+    <div class="row" style="margin-top:0;margin-bottom:10px">
+      <input type="date" id="vDate" style="max-width:180px">
+      <button id="btnRefresh">🔄 รีเฟรช</button>
+    </div>
+    <div class="sum" id="sum"></div>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>เวลา</th><th>กะ</th><th class="num">มิเตอร์ kWh</th><th class="num">ขายได้ช่วงนี้</th><th>รูป</th><th></th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="6">กำลังโหลด…</td></tr></tbody>
+    </table></div>
+  </div>
+</main>
+<div id="viewer"><img id="viewerImg" alt=""></div>
+
+<script>
+// ===== ตั้งค่า: ใส่ค่าจาก Supabase > Project Settings > API =====
+const SUPABASE_URL = "https://vmbwqyavridusyklhxrg.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_2zb3r5NwPVCgkdY1T-y0oA_OsYW1bok";
+const TABLE = "power_sale";
+const BUCKET = "power-sale";
+// ===============================================================
+
+const $ = id => document.getElementById(id);
+const configured = !SUPABASE_URL.includes("YOUR-PROJECT");
+if (!configured) $("setup").style.display = "block";
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+const SLOTS = Array.from({length:12}, (_,i) => String(i*2).padStart(2,"0")+":00");
+$("fTime").innerHTML = SLOTS.map(s => `<option>${s}</option>`).join("");
+
+const today = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const shiftOf = t => { const h=+t.slice(0,2); return h<8 ? "กะดึก (00–08)" : h<16 ? "กะเช้า (08–16)" : "กะบ่าย (16–24)"; };
+const fmt = n => n==null||isNaN(n) ? "–" : Number(n).toLocaleString("th-TH",{maximumFractionDigits:2});
+const esc = s => String(s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+let editingId = null, keepImages = [], newFiles = [], allRows = [];
+
+function resetForm(){
+  editingId = null; keepImages = []; newFiles = [];
+  $("fDate").value = today();
+  const h = new Date().getHours(); $("fTime").value = SLOTS[Math.floor(h/2)];
+  $("fShift").value = shiftOf($("fTime").value);
+  $("fMeter").value = "";
+  $("formTitle").textContent = "บันทึกค่าใหม่";
+  $("formCard").classList.remove("editing");
+  $("btnCancel").style.display = "none";
+  renderThumbs();
+}
+$("fTime").onchange = () => $("fShift").value = shiftOf($("fTime").value);
+
+// ---- รูป: เลือก / วาง / ลาก ----
+async function compress(file){
+  const img = await createImageBitmap(file);
+  const max = 1600, r = Math.min(1, max/Math.max(img.width,img.height));
+  const c = document.createElement("canvas"); c.width = img.width*r; c.height = img.height*r;
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return new Promise(res => c.toBlob(b => res(b), "image/jpeg", 0.8));
+}
+function addFiles(list){
+  for (const f of list) if (f.type.startsWith("image/")) newFiles.push({file:f, url:URL.createObjectURL(f)});
+  renderThumbs();
+}
+function renderThumbs(){
+  $("thumbs").innerHTML =
+    keepImages.map((u,i)=>`<div class="thumb"><img src="${esc(u)}"><b data-k="${i}">×</b></div>`).join("") +
+    newFiles.map((f,i)=>`<div class="thumb"><img src="${f.url}"><b data-n="${i}">×</b></div>`).join("");
+}
+$("thumbs").onclick = e => {
+  const b = e.target.closest("b"); if (!b) return;
+  if (b.dataset.k!=null) keepImages.splice(+b.dataset.k,1); else newFiles.splice(+b.dataset.n,1);
+  renderThumbs();
+};
+$("drop").onclick = () => $("fFile").click();
+$("fFile").onchange = e => { addFiles(e.target.files); e.target.value=""; };
+["dragover","dragenter"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("on"); }));
+["dragleave","drop"].forEach(ev => $("drop").addEventListener(ev, () => $("drop").classList.remove("on")));
+$("drop").addEventListener("drop", e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+document.addEventListener("paste", e => {
+  const files = [...(e.clipboardData?.items||[])].filter(i=>i.kind==="file").map(i=>i.getAsFile()).filter(Boolean);
+  if (files.length){ e.preventDefault(); addFiles(files); say("วางรูปแล้ว "+files.length+" รูป","ok"); }
+});
+
+function say(t, cls=""){ $("msg").textContent=t; $("msg").className="msg "+cls; }
+
+// ---- บันทึก ----
+$("btnSave").onclick = async () => {
+  if (!sb) return say("ยังไม่ได้ตั้งค่า Supabase","bad");
+  const meter = parseFloat($("fMeter").value);
+  if (!$("fDate").value || isNaN(meter)) return say("กรอกวันที่และเลขมิเตอร์ให้ครบ","bad");
+  $("btnSave").disabled = true; say("กำลังบันทึก…");
+  try{
+    const urls = [];
+    for (const f of newFiles){
+      const blob = await compress(f.file);
+      const path = `${$("fDate").value}/${Date.now()}-${Math.random().toString(36).slice(2,7)}.jpg`;
+      const { error } = await sb.storage.from(BUCKET).upload(path, blob, {contentType:"image/jpeg"});
+      if (error) throw error;
+      urls.push(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
+    }
+    const row = { rec_date:$("fDate").value, rec_time:$("fTime").value, shift:$("fShift").value,
+                  meter_kwh:meter, images:[...keepImages, ...urls], updated_at:new Date().toISOString() };
+    const q = editingId ? sb.from(TABLE).update(row).eq("id", editingId) : sb.from(TABLE).insert(row);
+    const { error } = await q;
+    if (error){
+      if (error.code==="23505") throw new Error("วันที่+เวลานี้มีข้อมูลแล้ว — กด ✏️ ที่รายการเดิมเพื่อแก้ไข");
+      throw error;
+    }
+    const d = row.rec_date;
+    resetForm(); say("✅ บันทึกแล้ว","ok");
+    $("vDate").value = d; await load();
+  }catch(err){ say("❌ "+(err.message||err),"bad"); }
+  $("btnSave").disabled = false;
+};
+$("btnCancel").onclick = () => { resetForm(); say(""); };
+
+// ---- โหลด/แสดง ----
+async function load(){
+  if (!sb){ $("tbody").innerHTML = `<tr><td colspan="6">ยังไม่ได้ตั้งค่า</td></tr>`; return; }
+  const d = $("vDate").value;
+  const prev = new Date(d); prev.setDate(prev.getDate()-1);
+  const { data, error } = await sb.from(TABLE).select("*")
+    .gte("rec_date", prev.toISOString().slice(0,10)).lte("rec_date", d)
+    .order("rec_date").order("rec_time");
+  if (error){ $("tbody").innerHTML = `<tr><td colspan="6">โหลดไม่ได้: ${esc(error.message)}</td></tr>`; return; }
+  allRows = data;
+  let last = null; const rows = [];
+  for (const r of data){
+    r.diff = last==null ? null : r.meter_kwh - last; last = r.meter_kwh;
+    if (r.rec_date === d) rows.push(r);
+  }
+  const total = rows.reduce((s,r)=> s + (r.diff>0 ? r.diff : 0), 0);
+  const first = rows[0], lastRow = rows[rows.length-1];
+  $("sum").innerHTML = `<div>จำนวนบันทึก<b>${rows.length}/12</b></div>
+    <div>ขายไฟรวมวันนี้<b>${fmt(total)} kWh</b></div>
+    <div>มิเตอร์ล่าสุด<b>${lastRow ? fmt(lastRow.meter_kwh) : "–"}</b></div>`;
+  $("tbody").innerHTML = rows.length ? rows.map(r=>`<tr>
+    <td>${esc(r.rec_time)}</td><td>${esc(r.shift)}</td>
+    <td class="num">${fmt(r.meter_kwh)}</td>
+    <td class="num" style="color:${r.diff<0?'var(--bad)':'inherit'}">${fmt(r.diff)}</td>
+    <td>${(r.images||[]).map(u=>`<img src="${esc(u)}" data-v="${esc(u)}">`).join("")}</td>
+    <td><button data-e="${r.id}">✏️</button></td></tr>`).join("")
+    : `<tr><td colspan="6">ยังไม่มีข้อมูลวันนี้</td></tr>`;
+}
+$("tbody").onclick = e => {
+  const v = e.target.dataset.v; if (v){ $("viewerImg").src=v; $("viewer").style.display="flex"; return; }
+  const id = e.target.dataset.e; if (!id) return;
+  const r = allRows.find(x=>String(x.id)===id);
+  editingId = r.id; keepImages = [...(r.images||[])]; newFiles = [];
+  $("fDate").value = r.rec_date; $("fTime").value = r.rec_time; $("fShift").value = r.shift; $("fMeter").value = r.meter_kwh;
+  $("formTitle").textContent = `แก้ไข ${r.rec_date} ${r.rec_time}`;
+  $("formCard").classList.add("editing"); $("btnCancel").style.display = "";
+  renderThumbs(); say(""); window.scrollTo({top:0,behavior:"smooth"});
+};
+$("viewer").onclick = () => $("viewer").style.display="none";
+$("vDate").onchange = load;
+$("btnRefresh").onclick = load;
+
+$("vDate").value = today();
+resetForm(); load();
+setInterval(()=>{ if(!editingId) load(); }, 60000);
+</script>
+</body>
+</html>
