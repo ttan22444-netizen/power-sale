@@ -1,0 +1,50 @@
+// Supabase Edge Function: read-meter
+// อ่านตาราง "Measuring Data Log" จากรูปจอ SCADA ด้วย Claude แล้วส่งค่า kWH- / kWH+ กลับเป็น JSON
+// ต้องตั้ง Secret: ANTHROPIC_API_KEY (Supabase > Edge Functions > Secrets)
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, s = 200) =>
+  new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+
+const PROMPT = `This photo should show a SCADA screen with a "Measuring Data Log" table.
+Columns: Hour, Voltage, Current, Freq., kW, kvar, kVA, P.F., kWH-, kWH+.
+The Hour column looks like "[12-10] 04:00" (month-day hour:minute).
+Read every row you can see. Do NOT guess digits: if any digit of kWH- or kWH+ in a row is unclear, set "confident": false for that row.
+Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if it is not this table).
+Reply with ONLY this JSON, nothing else:
+{"quality":"ok","rows":[{"hour":"12-10 04:00","kw":-3316,"kwh_minus":13400927,"kwh_plus":17690716,"confident":true}]}`;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  try {
+    const { image, media_type } = await req.json();
+    if (!image || typeof image !== "string") return json({ error: "no image" }, 400);
+    if (image.length > 6_000_000) return json({ error: "image too large" }, 413);
+    const key = Deno.env.get("ANTHROPIC_API_KEY");
+    if (!key) return json({ error: "ยังไม่ได้ตั้ง ANTHROPIC_API_KEY ใน Supabase" }, 500);
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-5-5",
+        max_tokens: 3000,
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: media_type || "image/jpeg", data: image } },
+          { type: "text", text: PROMPT },
+        ] }],
+      }),
+    });
+    const j = await r.json();
+    if (!r.ok) return json({ error: j?.error?.message || "AI error" }, 502);
+    const txt = (j.content || []).find((c: { type: string }) => c.type === "text")?.text || "";
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (!m) return json({ error: "AI อ่านไม่ออก", raw: txt.slice(0, 300) }, 422);
+    return json(JSON.parse(m[0]));
+  } catch (e) {
+    return json({ error: String(e) }, 500);
+  }
+});
