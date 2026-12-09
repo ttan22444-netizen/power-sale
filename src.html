@@ -300,7 +300,7 @@ async function takePhoto(file){
   const j=await toJpeg(file); photo={blob:j.blob,url:URL.createObjectURL(j.blob)};
   $("photoBox").innerHTML=`<img src="${photo.url}" alt="รูปจอ">`;
   if(j.bright<45){ aiMsg("❌ รูปมืดเกินไป — เปิดแฟลชหรือเข้าใกล้จอแล้วถ่ายใหม่","bad"); photo=null; return; }
-  aiMsg("⏳ กำลังให้ AI อ่านตัวเลขจากรูป… (ประมาณ 5–15 วินาที)","info");
+  aiMsg("⏳ กำลังให้ AI อ่านตัวเลขจากรูป… (อาจใช้เวลาถึง 1 นาที อย่าปิดหน้านี้)","info");
   $("btnCam").disabled=true;
   try{
     const res=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY},
@@ -330,6 +330,15 @@ function evaluate(out){
   const bad=t=>{ aiMsg(t+(manual?"\n\n👉 ตรวจตัวเลข/เวลาที่พิมพ์ให้ตรงกับรูป":"\n\n👉 กด 📷 ถ่ายรูปใหม่"),"bad"); ai={raw:out}; checkSave(); };
   if(out.quality && out.quality!=="ok") return bad({blurry:"❌ รูปเบลอ อ่านตัวเลขไม่ชัด",dark:"❌ รูปมืดเกินไป",not_scada:"❌ ไม่ใช่หน้าจอ Measuring Data Log"}[out.quality]||"❌ รูปไม่ชัด");
   const list=(out.rows||[]);
+  // ตรวจความสอดคล้องทุกแถว: เวลาเรียงกัน kWH- ต้องไม่ลดลง และไม่เพิ่มเกิน 5 MW ระหว่างแถว (กัน AI อ่านเลื่อนแถว)
+  if(!out.manual){
+    const pm=h=>{ const m=norm(h).match(/^(\d\d)-(\d\d) (\d\d):(\d\d)$/); return m? ((+m[1]*31+ +m[2])*24*60 + +m[3]*60 + +m[4]) : null; };
+    const seq=[...new Map(list.filter(r=>pm(r.hour)!=null&&Number.isFinite(+r.kwh_minus)).map(r=>[pm(r.hour),r])).entries()].sort((a,b)=>a[0]-b[0]);
+    for(let i=1;i<seq.length;i++){
+      const dm=seq[i][0]-seq[i-1][0], dk=seq[i][1].kwh_minus-seq[i-1][1].kwh_minus;
+      if(dk<0 || (dm>0 && dk/1000/(dm/60)>MAX_MW*1.2)) return bad(`❌ ตัวเลขในรูปไม่ต่อเนื่องกัน (แถว ${norm(seq[i-1][1].hour)} → ${norm(seq[i][1].hour)})\nAI อาจอ่านผิดแถว`);
+    }
+  }
   const row=list.find(r=>norm(r.hour)===need);
   if(!row){
     const seen=list.map(r=>norm(r.hour)).filter(Boolean);

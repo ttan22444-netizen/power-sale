@@ -12,7 +12,7 @@ const json = (b: unknown, s = 200) =>
 const PROMPT = `This photo should show a SCADA screen with a "Measuring Data Log" table.
 Columns: Hour, Voltage, Current, Freq., kW, kvar, kVA, P.F., kWH-, kWH+.
 The Hour column looks like "[12-10] 04:00" (month-day hour:minute).
-Read every row you can see. Do NOT guess digits: if any digit of kWH- or kWH+ in a row is unclear, set "confident": false for that row.
+Read every row you can see, top to bottom, keeping each kWH- and kWH+ on the same row as its Hour. Do NOT guess digits: if any digit of kWH- or kWH+ in a row is unclear, set "confident": false for that row.
 Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if it is not this table).
 Reply with ONLY this JSON, nothing else:
 {"quality":"ok","rows":[{"hour":"12-10 04:00","kw":-3316,"kwh_minus":13400927,"kwh_plus":17690716,"confident":true}]}`;
