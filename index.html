@@ -51,6 +51,17 @@
   #camBar{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 28px;background:#000}
   #camBar button{background:#333;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px}
   #camBar #camShot{width:76px;height:76px;border-radius:50%;background:#fff;border:6px solid #888;padding:0}
+  .easy label{font-size:16px;color:var(--ink)} .easy input,.easy select{font-size:20px;padding:12px}
+  .step{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;margin:18px 0 8px}
+  .step .no{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--pri);color:#fff;font-size:18px}
+  .slotBig{display:flex;justify-content:space-between;align-items:center;background:#eef5fd;border-radius:12px;padding:14px 16px}
+  .slotBig b{font-size:26px} .mut2{font-size:18px;color:#0b4a8a;margin-top:2px} .slotBig button{font-size:16px}
+  #slotEdit{margin-top:10px}
+  button.xl{font-size:24px;padding:20px;border-radius:14px}
+  .hint{font-size:17px;color:var(--mut);margin-top:8px;text-align:center}
+  details.more{margin-top:10px;font-size:16px} details.more summary{color:var(--pri);cursor:pointer;padding:6px 0}
+  .confirm{display:block;margin-top:12px;font-size:19px!important;color:var(--ink)!important;background:#fff8e1;border-radius:10px;padding:14px}
+  .confirm input{width:auto;margin-right:10px;transform:scale(1.8)}
   .imgBtns{display:flex;gap:8px;margin-top:8px} .imgBtns button{flex:1;padding:12px;font-size:15px}
   .dropZone{margin-top:8px;min-height:56px;border:2px dashed var(--line);border-radius:10px;padding:12px;color:var(--mut);font-size:14px;text-align:center;outline:none;overflow:hidden;caret-color:transparent}
   .dropZone:empty:before{content:attr(data-ph)} .dropZone.over,.dropZone:focus{border-color:var(--pri);background:rgba(37,99,235,.06)}
@@ -90,6 +101,7 @@
   <small>ฤดูหีบ 26/27 · เป้า 70 MWh/วัน (3 MWh/ชม.) · ไม่ต้องล็อกอิน</small>
   <nav>
     <button data-tab="log" class="on">📝 บันทึก</button>
+    <button data-tab="list">📋 รายการ</button>
     <button data-tab="sum">📊 สะสม</button>
     <button data-tab="att">✅ เช็คชื่อ</button>
   </nav>
@@ -101,59 +113,58 @@
   <div style="margin-top:8px"><button id="btnOpenExt" class="pri">🌐 เปิดในเบราว์เซอร์</button> <button id="btnCopyLink">📋 คัดลอกลิงก์</button></div>
 </div>
 <section class="tab on" id="tab-log">
-  <button class="pri big" id="btnLatest" style="margin-bottom:12px">📥 ดาวน์โหลด Report ล่าสุด</button>
   <div id="attSlotLog"></div>
-  <div class="card" id="formCard">
-    <h2 id="formTitle">บันทึกค่ามิเตอร์ (ถ่ายรูปจอ SCADA)</h2>
-    <div class="grid">
+  <div class="card easy" id="formCard">
+    <h2 id="formTitle">บันทึกค่ามิเตอร์</h2>
+    <div class="step"><span class="no">1</span> รอบที่บันทึก</div>
+    <div class="slotBig"><div><b id="slotBigTime">-</b><div id="slotBigShift" class="mut2">-</div></div>
+      <button id="btnSlotEdit" type="button">✏️ เปลี่ยน</button></div>
+    <div id="slotEdit" style="display:none" class="grid">
       <div><label>วันที่</label><input type="date" id="fDate"></div>
       <div><label>รอบเวลา (ทุก 2 ชม.)</label><select id="fTime"></select></div>
       <div><label>กะ</label><select id="fShift">
         <option>กะดึก (23–08)</option><option>กะเช้า (07–16)</option><option>กะบ่าย (15–24)</option>
       </select></div>
     </div>
-    <div class="row">
-      <button class="pri big" id="btnCam">📷 ถ่ายรูปจอ SCADA (Measuring Data Log)</button>
-      <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
-      <input type="file" id="fFile" accept="image/*" hidden>
-    </div>
-    <div class="row imgBtns">
-      <button id="btnFile">🖼️ แนบไฟล์รูป</button>
-      <button id="btnPaste">📋 วางรูป</button>
-    </div>
-    <div class="dropZone" id="dropZone" contenteditable="true" inputmode="none" spellcheck="false" data-ph="📥 วางรูปตรงนี้ — กดค้างแล้วเลือก &quot;วาง&quot; · Ctrl+V · หรือลากไฟล์รูปมาวาง"></div>
-    <div class="msg" style="color:var(--mut)">ถ่ายให้เห็นแถวเวลา <b id="needRow">-</b> และคอลัมน์ kWH- / kWH+ ชัดเจน</div>
+    <div class="step"><span class="no">2</span> ถ่ายรูปจอ SCADA</div>
+    <button class="pri big xl" id="btnCam">📷 ถ่ายรูป</button>
+    <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fFile" accept="image/*" hidden>
+    <div class="hint">ถ่ายหน้า <b>Measuring Data Log</b> ให้เห็นแถว <b id="needRow">-</b></div>
+    <details class="more"><summary>มีรูปอยู่แล้ว? แนบไฟล์ / วางรูป</summary>
+      <div class="row imgBtns"><button id="btnFile">🖼️ แนบไฟล์รูป</button><button id="btnPaste">📋 วางรูป</button></div>
+      <div class="dropZone" id="dropZone" contenteditable="true" inputmode="none" spellcheck="false" data-ph="📥 วางรูปตรงนี้ — กดค้างแล้วเลือก &quot;วาง&quot; · Ctrl+V · หรือลากไฟล์รูปมาวาง"></div>
+    </details>
     <div class="photo" id="photoBox"></div>
     <div id="aiBox"></div>
-    <div class="grid" style="margin-top:10px">
+    <div class="step"><span class="no">3</span> ตรวจตัวเลข</div>
+    <div class="grid">
       <div><label>kWH- (ขายออก) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fMinus" readonly placeholder="รอรูป" inputmode="numeric"></div>
       <div><label>kWH+ (รับเข้า) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fPlus" readonly placeholder="รอรูป" inputmode="numeric"></div>
     </div>
-    <label id="confirmRow" style="display:none;margin-top:10px;font-size:15px;color:var(--ink);background:#fff8e1;border-radius:8px;padding:10px">
-      <input type="checkbox" id="fConfirm" style="width:auto;margin-right:8px;transform:scale(1.4)"> ดูรูปแล้ว ตัวเลข kWH- / kWH+ ตรงกับแถว <b id="confirmRowTime"></b> ในรูปจริง</label>
     <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button> <button id="btnRetryAI">🔄 ให้ AI อ่านอีกครั้ง</button></div>
+    <label id="confirmRow" style="display:none" class="confirm">
+      <input type="checkbox" id="fConfirm"> ดูรูปแล้ว ตัวเลขตรงกับแถว <b id="confirmRowTime"></b></label>
     <div id="reasonBox" style="display:none;margin-top:10px">
-      <label>⚠️ มีไฟรับเข้า — ต้องระบุเหตุผล</label>
+      <label>⚠️ มีไฟรับเข้า — เลือกเหตุผล</label>
       <div class="reasons" id="reasonBtns"></div>
-      <input id="reasonText" placeholder="พิมพ์รายละเอียดเพิ่มเติม (เช่น เวลาที่เกิด, เครื่องไหน)">
+      <input id="reasonText" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)">
     </div>
-    <div class="row">
-      <button class="pri big" id="btnSave" disabled>💾 บันทึก + สร้าง Report</button>
-    </div>
+    <div class="step"><span class="no">4</span> บันทึก</div>
+    <button class="pri big xl" id="btnSave" disabled>💾 บันทึก</button>
     <div class="row"><button id="btnCancel" style="display:none">ยกเลิกแก้ไข</button></div>
     <div class="msg" id="msg"></div>
-  </div>
-  <div class="card" id="impCard">
-    <h2>📂 นำเข้าไฟล์จาก SCADA</h2>
-    <div class="msg" style="color:var(--mut)">52A Daily Report (.xlsx) หรือ Measuring Data Log (.csv) · เลือกได้หลายไฟล์ · ใช้เฉพาะเวลา :00 ทุก 2 ชม. · รอบที่บันทึกไว้แล้วจะข้าม</div>
-    <div class="row"><button class="pri" id="btnImp">📂 เลือกไฟล์ .xlsx / .csv</button><input type="file" id="fImp" accept=".xlsx,.xls,.csv" multiple hidden></div>
-    <div id="impBox"></div>
   </div>
   <div class="card" id="reportCard" style="display:none">
     <h2>📄 Report รอบนี้</h2>
     <div id="reportBox"></div>
     <div class="row"><button class="pri" id="btnDl">📥 บันทึกรูปลงเครื่อง</button><button id="btnShare">📤 แชร์ (LINE ฯลฯ)</button></div>
   </div>
+</section>
+
+<!-- ===== รายการ / Report / นำเข้า ===== -->
+<section class="tab" id="tab-list">
+  <button class="pri big" id="btnLatest" style="margin-bottom:12px">📥 ดาวน์โหลด Report ล่าสุด</button>
   <div class="card">
     <h2>รายการวันที่เลือก</h2>
     <div class="row" style="margin-top:0;margin-bottom:10px">
@@ -165,6 +176,12 @@
       <thead><tr><th>เวลา</th><th class="num">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
       <tbody id="tbody"><tr><td colspan="8">กำลังโหลด…</td></tr></tbody>
     </table></div>
+  </div>
+  <div class="card" id="impCard">
+    <h2>📂 นำเข้าไฟล์จาก SCADA</h2>
+    <div class="msg" style="color:var(--mut)">52A Daily Report (.xlsx) หรือ Measuring Data Log (.csv) · เลือกได้หลายไฟล์ · ใช้เฉพาะเวลา :00 ทุก 2 ชม. · รอบที่บันทึกไว้แล้วจะข้าม</div>
+    <div class="row"><button class="pri" id="btnImp">📂 เลือกไฟล์ .xlsx / .csv</button><input type="file" id="fImp" accept=".xlsx,.xls,.csv" multiple hidden></div>
+    <div id="impBox"></div>
   </div>
 </section>
 
@@ -313,7 +330,7 @@ function slotCrew(d,t){
     const sc=(ROSTER&&ROSTER.sched[dd])||{};
     for(const c of CREWS){ if(rel<c.s||rel>c.e) continue;
       const ppl=ROSTER.people.filter(p=>c.codes.includes(sc[p.id])); if(!ppl.length) continue;
-      const el=rel-c.s; if(!best||el<best.el){ const hd=ppl.find(p=>p.role==="Unit Head")||ppl[0]; best={el,date:dd,start:c.start,name:c.name,head:shortName(hd.name)}; } }
+      const el=rel-c.s; if(!best||el<best.el){ const hd=ppl.find(p=>p.role==="Unit Head")||ppl[0]; best={el,date:dd,start:c.start,name:c.name,head:shortName(hd.name),people:ppl}; } }
   }
   if(best) best.label=`${best.name} · ${best.head}`;
   return best;
@@ -337,10 +354,14 @@ function resetForm(){
   setShiftSel(shiftOf($("fTime").value));
   setManual(false); $("confirmRow").style.display="none"; $("fConfirm").checked=false; $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
   $("reasonText").value=""; setReason(null); $("reasonBox").style.display="none";
-  $("formTitle").textContent="บันทึกค่ามิเตอร์ (ถ่ายรูปจอ SCADA)"; $("formCard").classList.remove("editing");
+  $("formTitle").textContent="บันทึกค่ามิเตอร์"; $("formCard").classList.remove("editing");
   $("btnCancel").style.display="none"; updateNeed(); checkSave();
 }
-function updateNeed(){ const d=$("fDate").value; $("needRow").textContent=`[${d.slice(5,7)}-${d.slice(8)}] ${$("fTime").value}`; }
+function updateNeed(){ const d=$("fDate").value, t=$("fTime").value; $("needRow").textContent=`[${d.slice(5,7)}-${d.slice(8)}] ${t}`;
+  $("slotBigTime").textContent=`${d===today()?"วันนี้":dmy(d).slice(0,5)} · รอบ ${t} น.`; $("slotBigShift").textContent=$("fShift").value||""; }
+$("btnSlotEdit").onclick=()=>{ const e=$("slotEdit"), on=e.style.display==="none"; e.style.display=on?"":"none"; $("btnSlotEdit").textContent=on?"✔️ เสร็จ":"✏️ เปลี่ยน"; };
+$("fShift").onchange=updateNeed;
+const showReportBig=()=>{ if(lastReport){ $("viewerImg").src=lastReport.url; $("viewer").style.display="flex"; } };
 $("fTime").onchange=$("fDate").onchange=()=>{ setShiftSel(shiftOf($("fTime").value)); slotChanged(); };
 function slotChanged(){ updateNeed(); if(photo && ai?.raw) evaluate(ai.raw); }
 function setReason(r){ reason=r; document.querySelectorAll("#reasonBtns button").forEach(b=>b.classList.toggle("on",b.dataset.r===r)); checkSave(); }
@@ -533,10 +554,10 @@ function renderDay(){
 }
 $("tbody").onclick=async e=>{
   const v=e.target.dataset.v; if(v){ $("viewerImg").src=v; $("viewer").style.display="flex"; return; }
-  const rp=e.target.dataset.rp; if(rp){ const r=rows.find(x=>String(x.id)===rp); await makeReport(r.rec_date,r.rec_time); return; }
+  const rp=e.target.dataset.rp; if(rp){ const r=rows.find(x=>String(x.id)===rp); await makeReport(r.rec_date,r.rec_time); showReportBig(); return; }
   const id=e.target.dataset.e; if(!id) return;
   const r=rows.find(x=>String(x.id)===id);
-  resetForm(); editingId=r.id; editRow=r;
+  showTab("log"); resetForm(); editingId=r.id; editRow=r;
   $("fDate").value=r.rec_date; $("fTime").value=r.rec_time; setShiftSel(r.shift); updateNeed();
   $("fMinus").value=(+r.meter_kwh).toLocaleString(); $("fPlus").value=r.kwh_import!=null?(+r.kwh_import).toLocaleString():"";
   if(r.imp>0){ $("reasonBox").style.display=""; const known=REASONS.find(x=>(r.import_reason||"").startsWith(x));
@@ -699,30 +720,42 @@ async function makeReport(d,t){
   const pd=dayV/TARGET_DAY, mt=monDays*TARGET_DAY, pm=mt?monV/mt:0;
   tile(1,`ยอดวัน ${dmy(dk).slice(0,5)}`,f(dayV,2),`MWh / เป้า ${TARGET_DAY}`,pd>=1?GOOD:INK);
   barH(tx(1)+28,TY+246,TW-56,pd,pd>=1?GOOD:BAD); txt(`${f(pd*100,0)}%`,tx(1)+28,TY+312,40,pd>=1?GOOD:BAD,"700");
-  tile(2,`เดือน ${monthName(dk.slice(0,7))}`,f(monV,1),`MWh / เป้า ${f(mt,0)}`,pm>=1?GOOD:INK);
-  barH(tx(2)+28,TY+246,TW-56,pm,pm>=1?GOOD:BAD); txt(`${f(pm*100,0)}%`,tx(2)+28,TY+312,40,pm>=1?GOOD:BAD,"700");
+  tile(2,`สะสมเดือน ${monthName(dk.slice(0,7))}`,f(monV,1),"MWh",INK);
+  txt(`${monDays} วัน`,tx(2)+28,TY+290,32,MUT,"600");
   tile(3,"สะสมฤดูหีบ 26/27",f(seaV,1),"MWh",INK);
   txt(`ตั้งแต่ ${dmy(SEASON_START).slice(0,5)}`,tx(3)+28,TY+290,32,MUT,"600");
   // กราฟ MW รายชั่วโมง
-  const GY=490, GH=390;
-  box(40,GY,1040,GH,"#fff"); txt(`MW รายชั่วโมง · เส้นเป้า ${TARGET_HR} MW`,68,GY+50,34,MUT,"600");
+  const GY=490, GH=390, GW=800;
+  box(40,GY,GW,GH,"#fff"); txt(`MW รายชั่วโมง · เป้า ${TARGET_HR} MW`,64,GY+50,32,MUT,"600");
   const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
-  const cx=60,cy=GY+GH-48,ch=240,cw=1000/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
-  g.strokeStyle=BAD; g.setLineDash([10,8]); g.lineWidth=3; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+1000,ty); g.stroke(); g.setLineDash([]);
-  hrs.forEach((h,i)=>{ const x=cx+i*cw+4, bw=cw-8;
-    if(h){ const v=h.mw, hh=ch*Math.max(0,v)/maxV, good=+v.toFixed(2)>=TARGET_HR; box(x,cy-hh,bw,hh||3,good?GOOD:BAD,6);
-      if(i%2===1) txt(f(v,2),x+bw/2-(i%2===1?cw/2:0),cy-hh-10,24,INK,"700","center"); }
-    if(i%2===0) txt(String(i).padStart(2,"0"),x+bw/2,cy+36,26,cur.has(i)?"#0b6bcb":MUT,cur.has(i)?"700":"600","center"); });
-  // เช็คชื่อ
-  box(1100,GY,460,GH,"#fff");
-  const ss=slotShift(d,t); let att=[], st="";
-  for(const s0 of ss.starts){ const {data}=await sb.from(ATT).select("emp_name,status,checked_by").eq("att_date",ss.date).eq("shift_start",s0); if(data&&data.length){ att=data; st=s0; break; } }
-  txt(`เช็คชื่อ ${crew?"กะ"+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):st?STARTS[st].label:"กะนี้"}`,1126,GY+50,34,MUT,"600","left",410);
-  if(att.length){ const col={"มา":GOOD,"สาย":IMP,"ลา":"#0b6bcb","ขาด":BAD}, n=att.length;
-    const show=n>7?att.slice(0,6):att;
-    show.forEach((a,i)=>{ const y=GY+104+i*44; txt(a.emp_name,1126,y,30,INK,"400","left",300); txt(a.status,1534,y,30,col[a.status]||INK,"700","right"); });
-    if(n>7) txt(`+ อีก ${n-6} คน`,1126,GY+104+6*44,28,MUT,"600");
-  } else txt("ยังไม่ได้เช็คชื่อ",1126,GY+110,32,BAD,"700");
+  const cx=56,cy=GY+GH-48,ch=240,cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
+  g.strokeStyle=BAD; g.setLineDash([10,8]); g.lineWidth=3; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+GW-32,ty); g.stroke(); g.setLineDash([]);
+  hrs.forEach((h,i)=>{ const x=cx+i*cw+3, bw=cw-6;
+    if(h){ const v=h.mw, hh=ch*Math.max(0,v)/maxV, good=+v.toFixed(2)>=TARGET_HR; box(x,cy-hh,bw,hh||3,good?GOOD:BAD,5);
+      if(i%2===1) txt(f(v,2),x+bw/2-cw/2,cy-hh-10,24,INK,"700","center"); }
+    if(i%4===0) txt(String(i).padStart(2,"0"),x+bw/2,cy+36,26,cur.has(i)?"#0b6bcb":MUT,cur.has(i)?"700":"600","center"); });
+  // เช็คชื่อ: ครบ/ไม่ครบ ขาดใคร
+  const AX=860, AW=700; box(AX,GY,AW,GH,"#fff");
+  const ss=slotShift(d,t); let att=[];
+  for(const s0 of ss.starts){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by").eq("att_date",ss.date).eq("shift_start",s0); if(data&&data.length){ att=data; break; } }
+  txt(`เช็คชื่อ ${crew?"กะ"+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):"กะนี้"}`,AX+26,GY+48,32,MUT,"600","left",AW-52);
+  const sched=crew?crew.people:[], col={"มา":GOOD,"สาย":IMP,"ลา":"#0b6bcb","ขาด":BAD};
+  const list=sched.map(p=>{ const a=att.find(x=>String(x.emp_id)===String(p.id)); return {name:shortName(p.name).replace(/^พี่/,""),status:a?a.status:null}; });
+  att.filter(a=>!sched.some(p=>String(p.id)===String(a.emp_id))).forEach(a=>list.push({name:shortName(a.emp_name).replace(/^พี่/,""),status:a.status,extra:true}));
+  const pres=x=>x.status==="มา"||x.status==="สาย", nSched=sched.length, nPres=list.filter(x=>!x.extra&&pres(x)).length+list.filter(x=>x.extra&&pres(x)).length;
+  const missing=list.filter(x=>!x.extra&&!pres(x));
+  let head, hcol;
+  if(!att.length){ head="⏳ ยังไม่ได้เช็คชื่อ"; hcol=BAD; }
+  else if(!missing.length||nPres>=nSched){ head=`✅ ครบ ${nPres}/${nSched} คน`; hcol=GOOD; }
+  else { head=`❌ ไม่ครบ ${nPres}/${nSched} · ขาด ${missing.map(x=>x.name).join(", ")}`; hcol=BAD; }
+  box(AX+20,GY+68,AW-40,64,hcol==="#14864a"||hcol===GOOD?"#e8f6ee":"#fdecea",12);
+  txt(head,AX+40,GY+112,34,hcol,"700","left",AW-80);
+  const rowsA=list.slice(0,5);
+  rowsA.forEach((x,i)=>{ const y=GY+180+i*40;
+    txt((x.extra?"+ ":"")+x.name+(x.extra?" (แทน)":""),AX+40,y,30,INK,"600","left",400);
+    txt(x.status||"ยังไม่เช็ค",AX+AW-40,y,30,x.status?(col[x.status]||INK):MUT,"700","right"); });
+  if(list.length>5) txt(`+ อีก ${list.length-5} คน`,AX+40,GY+180+5*40,26,MUT,"600");
+  if(att.length&&att[0].checked_by) txt(`ผู้เช็ค: ${att[0].checked_by}`,AX+AW-40,GY+GH-16,22,MUT,"400","right");
   txt(`tinyurl.com/kppp-powersale · ${new Date().toLocaleString("th-TH")}`,W/2,H-6,15,MUT,"400","center");
   const blob=await new Promise(res=>c.toBlob(res,"image/png"));
   const name=`ขายไฟF3_${d}_${t.replace(":","")}.png`;
@@ -735,7 +768,7 @@ $("btnDl").onclick=download;
 const latestRow=()=>[...rows].reverse().find(r=>r.mwh!=null);
 function updLatestBtn(){ const r=latestRow(); $("btnLatest").textContent=r?`📥 ดาวน์โหลด Report ล่าสุด (${dmy(r.rec_date).slice(0,5)} ${r.rec_time})`:"📥 ยังไม่มี Report"; $("btnLatest").disabled=!r; }
 $("btnLatest").onclick=async()=>{ const b=$("btnLatest"); b.disabled=true; b.textContent="⏳ กำลังสร้าง Report ล่าสุด…";
-  try{ await refresh(); const r=latestRow(); if(r){ await makeReport(r.rec_date,r.rec_time); $("reportCard").scrollIntoView({behavior:"smooth"}); } }
+  try{ await refresh(); const r=latestRow(); if(r){ await makeReport(r.rec_date,r.rec_time); showReportBig(); } }
   catch(e){ say("❌ สร้าง Report ไม่ได้: "+(e.message||e),"bad"); } updLatestBtn(); };
 $("btnShare").onclick=async()=>{ if(!lastReport) return; const file=new File([lastReport.blob],lastReport.name,{type:"image/png"});
   if(navigator.canShare&&navigator.canShare({files:[file]})) { try{ await navigator.share({files:[file],title:"รายงานขายไฟ F3"}); }catch(e){} }
