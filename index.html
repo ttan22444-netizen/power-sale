@@ -4,6 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ขายไฟ F3 (MWh)</title>
+<script>
+// เปิดจาก LINE → เด้งไปเบราว์เซอร์ของเครื่อง (ใน LINE บันทึก/แชร์รูปไม่ได้)
+(function(){
+  var ua=navigator.userAgent||"", inLine=/\bLine\//i.test(ua), inApp=inLine||/FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(ua);
+  if(!inApp) return;
+  var u=new URL(location.href);
+  if(inLine && !u.searchParams.has("openExternalBrowser")){ u.searchParams.set("openExternalBrowser","1"); location.replace(u.toString()); return; }
+  if(!inLine && /Android/i.test(ua) && !u.searchParams.has("intent")){ // สำรองสำหรับ Android: สั่งเปิดด้วย Chrome
+    u.searchParams.set("intent","1");
+    location.href="intent://"+u.host+u.pathname+u.search+"#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(u.toString())+";end"; }
+  window.__inApp=true;
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{--bg:#f4f6f8;--card:#fff;--ink:#1d2430;--mut:#6b7684;--pri:#0b6bcb;--ok:#14864a;--bad:#c0392b;--warn:#b7791f;--line:#e2e6ea}
@@ -83,6 +96,10 @@
 </header>
 <main>
 <!-- ===== บันทึก ===== -->
+<div id="inAppWarn" style="display:none;background:#fff4d6;border:2px solid #b7791f;color:#6b4500;border-radius:12px;padding:14px;margin:0 0 12px;font-size:16px;line-height:1.5">
+  ⚠️ <b>กำลังเปิดในแอป LINE</b> — บันทึกรูป Report ไม่ได้<br>กดปุ่ม <b>⋮ / ⋯</b> มุมขวาบน แล้วเลือก <b>"เปิดในเบราว์เซอร์"</b>
+  <div style="margin-top:8px"><button id="btnOpenExt" class="pri">🌐 เปิดในเบราว์เซอร์</button> <button id="btnCopyLink">📋 คัดลอกลิงก์</button></div>
+</div>
 <section class="tab on" id="tab-log">
   <button class="pri big" id="btnLatest" style="margin-bottom:12px">📥 ดาวน์โหลด Report ล่าสุด</button>
   <div id="attSlotLog"></div>
@@ -822,6 +839,10 @@ async function refresh(){
   try{ await loadAll(); }catch(e){ $("tbody").innerHTML=`<tr><td colspan="8">โหลดไม่ได้: ${esc(e.message)}</td></tr>`; return; }
   renderDay(); updLatestBtn(); if($("tab-sum").classList.contains("on")) renderSummary();
 }
+if(window.__inApp){ $("inAppWarn").style.display="";
+  const clean=location.origin+location.pathname;
+  $("btnOpenExt").onclick=()=>{ location.href=clean+"?openExternalBrowser=1&t="+Date.now(); };
+  $("btnCopyLink").onclick=async()=>{ try{ await navigator.clipboard.writeText(clean); $("btnCopyLink").textContent="✅ คัดลอกแล้ว — ไปวางใน Chrome/Safari"; }catch(_){ prompt("คัดลอกลิงก์นี้ไปเปิดใน Chrome/Safari",clean); } }; }
 $("vDate").value=today(); resetForm(); refresh(); placeAttCard();
 setInterval(()=>{ if(!editingId && !photo && $("tab-log").classList.contains("on")) refresh(); },60000);
 </script>
