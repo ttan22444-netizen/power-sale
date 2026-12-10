@@ -32,6 +32,12 @@
   .alert.ok{background:#e8f6ee;color:#0f5c33;border:1px solid #a9dcbe}
   .alert.info{background:#eef5fd;color:#0b4a8a;border:1px solid #bcd6f2}
   #impBox td,#impBox th{white-space:nowrap;padding:6px 8px} #impBox select{max-width:150px}
+  #camView{display:none;position:fixed;inset:0;background:#000;z-index:60;flex-direction:column}
+  #camVideo{flex:1;width:100%;object-fit:contain;background:#000}
+  #camHint{position:absolute;top:12px;left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000}
+  #camBar{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 28px;background:#000}
+  #camBar button{background:#333;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px}
+  #camBar #camShot{width:76px;height:76px;border-radius:50%;background:#fff;border:6px solid #888;padding:0}
   .imgBtns{display:flex;gap:8px;margin-top:8px} .imgBtns button{flex:1;padding:12px;font-size:15px}
   .dropZone{margin-top:8px;min-height:56px;border:2px dashed var(--line);border-radius:10px;padding:12px;color:var(--mut);font-size:14px;text-align:center;outline:none;overflow:hidden;caret-color:transparent}
   .dropZone:empty:before{content:attr(data-ph)} .dropZone.over,.dropZone:focus{border-color:var(--pri);background:rgba(37,99,235,.06)}
@@ -203,6 +209,8 @@
   <div id="aOff" style="margin-top:10px;font-size:14px;color:var(--mut)"></div>
 </div>
 </main>
+<div id="camView"><video id="camVideo" autoplay playsinline muted></video><div id="camHint">เล็งให้เห็นตาราง Measuring Data Log ชัดๆ</div>
+  <div id="camBar"><button id="camClose">✖ ปิด</button><button id="camShot" aria-label="ถ่าย"></button><button id="camNative">📱 กล้องเครื่อง</button></div></div>
 <div id="viewer"><img id="viewerImg" alt=""><button id="viewerClose">ปิด</button></div>
 
 <script>
@@ -325,7 +333,21 @@ const say=(t,c="")=>{ $("msg").textContent=t; $("msg").className="msg "+c; };
 const aiMsg=(t,c)=>{ $("aiBox").innerHTML=`<div class="alert ${c}">${t}</div>`; };
 
 // ---------- รูป + AI ----------
-$("btnCam").onclick=()=>$("fCam").click();
+// กล้องในหน้าเว็บ (เปิดกล้องหลังทันที) — ถ้าเบราว์เซอร์ไม่ให้ใช้ ค่อยใช้กล้องของเครื่องแทน
+let camStream=null;
+function camStop(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } $("camView").style.display="none"; }
+$("btnCam").onclick=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia) return $("fCam").click();
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+    $("camVideo").srcObject=camStream; $("camView").style.display="flex"; await $("camVideo").play().catch(()=>{});
+  }catch(e){ camStop(); aiMsg("⚠️ เปิดกล้องในเว็บไม่ได้ ("+esc(e.name||e.message)+") — ใช้กล้องของเครื่องแทน\nถ้าเบราว์เซอร์ถามสิทธิ์กล้อง ให้กด \"อนุญาต\"","info"); $("fCam").click(); }
+};
+$("camClose").onclick=camStop;
+$("camNative").onclick=()=>{ camStop(); $("fCam").click(); };
+$("camShot").onclick=()=>{ const v=$("camVideo"); if(!v.videoWidth) return;
+  const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext("2d").drawImage(v,0,0);
+  c.toBlob(b=>{ camStop(); if(b) takePhoto(b); },"image/jpeg",0.92); };
 $("fCam").onchange=$("fFile").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhoto(x); };
 $("btnFile").onclick=()=>$("fFile").click();
 const busy=()=>$("btnCam").disabled;
