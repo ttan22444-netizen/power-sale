@@ -273,7 +273,29 @@ function totalsBy(keyFn){
 // ---------- บันทึก: ฟอร์ม ----------
 const SLOTS = Array.from({length:12},(_,i)=>String(i*2).padStart(2,"0")+":00");
 $("fTime").innerHTML = SLOTS.map(s=>`<option>${s}</option>`).join("");
-const shiftOf = t => { const h=+t.slice(0,2); return h<8 ? "กะดึก (23–08)" : h<16 ? "กะเช้า (07–16)" : "กะบ่าย (15–24)"; };
+// กะที่รับผิดชอบรอบเวลา: ดูจากตารางกะจริง ถ้ามี 2 กะคาบกัน (เช่น 08:00, 16:00, 00:00) ให้เป็น "กะที่เข้าทีหลัง"
+const CREWS = [
+  {start:"07:00",s:7, e:16,codes:["กะA","กะAH"],  name:"กะเช้า (07–16)"},
+  {start:"07:00",s:7, e:19,codes:["กะAC","กะACH"],name:"กะเช้า (07–19)"},
+  {start:"15:00",s:15,e:24,codes:["กะB","กะBH"],  name:"กะบ่าย (15–24)"},
+  {start:"19:00",s:19,e:31,codes:["กะBC","กะBCH"],name:"กะดึก (19–07)"},
+  {start:"23:00",s:23,e:32,codes:["กะC","กะCH"],  name:"กะดึก (23–08)"},
+];
+const shortName = n => "พี่"+String(n||"").replace(/^(นาย|น\.ส\.|นางสาว|นาง)\s*/,"").split(/\s+/)[0];
+function slotCrew(d,t){
+  const h=+t.slice(0,2); let best=null;
+  for(const [dd,rel] of [[addDays(d,-1),h+24],[d,h]]){
+    const sc=(ROSTER&&ROSTER.sched[dd])||{};
+    for(const c of CREWS){ if(rel<c.s||rel>c.e) continue;
+      const ppl=ROSTER.people.filter(p=>c.codes.includes(sc[p.id])); if(!ppl.length) continue;
+      const el=rel-c.s; if(!best||el<best.el){ const hd=ppl.find(p=>p.role==="Unit Head")||ppl[0]; best={el,date:dd,start:c.start,name:c.name,head:shortName(hd.name)}; } }
+  }
+  if(best) best.label=`${best.name} · ${best.head}`;
+  return best;
+}
+const shiftOf = (t,d=$("fDate").value||today()) => { const c=slotCrew(d,t); if(c) return c.label;
+  const h=+t.slice(0,2); return h<8 ? "กะดึก (23–08)" : h<16 ? "กะเช้า (07–16)" : "กะบ่าย (15–24)"; };
+function setShiftSel(v){ const sel=$("fShift"); if(v&&![...sel.options].some(o=>o.value===v)) sel.add(new Option(v,v),0); sel.value=v; }
 $("reasonBtns").innerHTML = REASONS.map(r=>`<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join("");
 let editingId=null, editRow=null, photo=null /*{blob,url}*/, ai=null /*{minus,plus,raw}*/, reason=null, lastReport=null, manual=false;
 function setManual(on){
@@ -287,15 +309,14 @@ function resetForm(){
   editingId=null; editRow=null; photo=null; ai=null; reason=null;
   $("fDate").value=today();
   const h=new Date().getHours(); $("fTime").value=SLOTS[Math.floor(h/2)];
-  $("fShift").value=shiftOf($("fTime").value);
+  setShiftSel(shiftOf($("fTime").value));
   setManual(false); $("confirmRow").style.display="none"; $("fConfirm").checked=false; $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
   $("reasonText").value=""; setReason(null); $("reasonBox").style.display="none";
   $("formTitle").textContent="บันทึกค่ามิเตอร์ (ถ่ายรูปจอ SCADA)"; $("formCard").classList.remove("editing");
   $("btnCancel").style.display="none"; updateNeed(); checkSave();
 }
 function updateNeed(){ const d=$("fDate").value; $("needRow").textContent=`[${d.slice(5,7)}-${d.slice(8)}] ${$("fTime").value}`; }
-$("fTime").onchange=()=>{ $("fShift").value=shiftOf($("fTime").value); slotChanged(); };
-$("fDate").onchange=slotChanged;
+$("fTime").onchange=$("fDate").onchange=()=>{ setShiftSel(shiftOf($("fTime").value)); slotChanged(); };
 function slotChanged(){ updateNeed(); if(photo && ai?.raw) evaluate(ai.raw); }
 function setReason(r){ reason=r; document.querySelectorAll("#reasonBtns button").forEach(b=>b.classList.toggle("on",b.dataset.r===r)); checkSave(); }
 $("reasonBtns").onclick=e=>{ const b=e.target.closest("button"); if(b) setReason(reason===b.dataset.r?null:b.dataset.r); };
@@ -477,7 +498,7 @@ $("tbody").onclick=async e=>{
   const id=e.target.dataset.e; if(!id) return;
   const r=rows.find(x=>String(x.id)===id);
   resetForm(); editingId=r.id; editRow=r;
-  $("fDate").value=r.rec_date; $("fTime").value=r.rec_time; $("fShift").value=r.shift; updateNeed();
+  $("fDate").value=r.rec_date; $("fTime").value=r.rec_time; setShiftSel(r.shift); updateNeed();
   $("fMinus").value=(+r.meter_kwh).toLocaleString(); $("fPlus").value=r.kwh_import!=null?(+r.kwh_import).toLocaleString():"";
   if(r.imp>0){ $("reasonBox").style.display=""; const known=REASONS.find(x=>(r.import_reason||"").startsWith(x));
     if(known && known!=="อื่นๆ"){ setReason(known); $("reasonText").value=(r.import_reason||"").slice(known.length).replace(/^ — /,""); }
@@ -605,7 +626,7 @@ async function placeAttCard(goAttTab){
 }
 
 // ---------- Report (PNG 16:9) ----------
-function slotShift(d,t){ const h=+t.slice(0,2);
+function slotShift(d,t){ const h=+t.slice(0,2), c=slotCrew(d,t); if(c) return {date:c.date, starts:[c.start], crew:c};
   if(h<8) return {date:addDays(d,-1), starts:["23:00"]};
   if(h<16) return {date:d, starts:["07:00"]};
   return {date:d, starts:h>=20?["19:00","15:00"]:["15:00"]}; }
@@ -622,7 +643,7 @@ async function makeReport(d,t){
   g.fillStyle="#eef1f4"; g.fillRect(0,0,W,H);
   g.fillStyle="#0d2a4a"; g.fillRect(0,0,W,110);
   txt("⚡ ขายไฟ F3",40,74,52,"#fff","700");
-  txt(`${dmy(d)}  รอบ ${t}`,W-40,74,52,"#fff","700","right");
+  const crew=slotCrew(d,t); txt(`${dmy(d).slice(0,5)}  รอบ ${t}${crew?"  ·  กะ"+crew.head:""}`,W-40,74,48,"#fff","700","right",1100);
   // ตัวเลขสะสม
   const dk=dayOf(r), byDay=totalsBy(dayOf), byMon=totalsBy(x=>dayOf(x).slice(0,7));
   const dayV=(byDay[dk]||{}).mwh||0, monV=(byMon[dk.slice(0,7)]||{}).mwh||0;
@@ -633,8 +654,8 @@ async function makeReport(d,t){
   const TY=130, TH=340, TW=365, tx=i=>40+i*(TW+20);
   const tile=(i,label,val,unit,col)=>{ box(tx(i),TY,TW,TH,"#fff"); txt(label,tx(i)+28,TY+58,36,MUT,"600","left",TW-56);
     txt(val,tx(i)+28,TY+160,80,col,"700","left",TW-56); txt(unit,tx(i)+28,TY+210,34,MUT,"600"); };
-  tile(0,"รอบนี้ ขาย",f(r.mwh,3),"MWh",ok?GOOD:BAD);
-  txt(`เฉลี่ย ${f(r.mw,2)} MW`,tx(0)+28,TY+262,36,ok?GOOD:BAD,"700");
+  tile(0,"รอบนี้ เฉลี่ย",f(r.mw,2),`MW / เป้า ${TARGET_HR}`,ok?GOOD:BAD);
+  barH(tx(0)+28,TY+246,TW-56,(r.mw||0)/TARGET_HR,ok?GOOD:BAD);
   txt(imp>0?`รับเข้า ${f(imp,3)}`:"ไม่มีไฟรับเข้า",tx(0)+28,TY+312,32,imp>0?IMP:GOOD,"700","left",TW-56);
   const pd=dayV/TARGET_DAY, mt=monDays*TARGET_DAY, pm=mt?monV/mt:0;
   tile(1,`ยอดวัน ${dmy(dk).slice(0,5)}`,f(dayV,2),`MWh / เป้า ${TARGET_DAY}`,pd>=1?GOOD:INK);
@@ -657,7 +678,7 @@ async function makeReport(d,t){
   box(1100,GY,460,GH,"#fff");
   const ss=slotShift(d,t); let att=[], st="";
   for(const s0 of ss.starts){ const {data}=await sb.from(ATT).select("emp_name,status,checked_by").eq("att_date",ss.date).eq("shift_start",s0); if(data&&data.length){ att=data; st=s0; break; } }
-  txt(`เช็คชื่อ ${st?STARTS[st].label:"กะนี้"}`,1126,GY+50,34,MUT,"600","left",410);
+  txt(`เช็คชื่อ ${crew?"กะ"+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):st?STARTS[st].label:"กะนี้"}`,1126,GY+50,34,MUT,"600","left",410);
   if(att.length){ const col={"มา":GOOD,"สาย":IMP,"ลา":"#0b6bcb","ขาด":BAD}, n=att.length;
     const show=n>7?att.slice(0,6):att;
     show.forEach((a,i)=>{ const y=GY+104+i*44; txt(a.emp_name,1126,y,30,INK,"400","left",300); txt(a.status,1534,y,30,col[a.status]||INK,"700","right"); });
@@ -766,7 +787,7 @@ async function saveImp(){
     if(x.imp>0){ const r=document.querySelector(`[data-ir="${i}"]`).value, t=document.querySelector(`[data-it="${i}"]`).value.trim();
       if(!r||(r==="อื่นๆ"&&!t)){ $("impMsg").innerHTML=`<div class="alert bad">❌ เลือกเหตุผลรับเข้าให้รอบ ${dmy(x.date)} ${x.time}</div>`; return; }
       reason=r==="อื่นๆ"?t:r+(t?" — "+t:""); }
-    recs.push({rec_date:x.date,rec_time:x.time,shift:shiftOf(x.time),meter_kwh:x.minus,kwh_import:x.plus,import_reason:reason,images:[],
+    recs.push({rec_date:x.date,rec_time:x.time,shift:shiftOf(x.time,x.date),meter_kwh:x.minus,kwh_import:x.plus,import_reason:reason,images:[],
       ai_read:{source:"file",format:x.fmt,file:x.file,imported_at:new Date().toISOString()},updated_at:new Date().toISOString()});
   }
   $("btnImpSave").disabled=true; $("impMsg").innerHTML=`<div class="alert info">⏳ กำลังบันทึก ${recs.length} รอบ…</div>`;
