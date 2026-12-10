@@ -78,6 +78,7 @@
 <main>
 <!-- ===== บันทึก ===== -->
 <section class="tab on" id="tab-log">
+  <button class="pri big" id="btnLatest" style="margin-bottom:12px">📥 ดาวน์โหลด Report ล่าสุด</button>
   <div id="attSlotLog"></div>
   <div class="card" id="formCard">
     <h2 id="formTitle">บันทึกค่ามิเตอร์ (ถ่ายรูปจอ SCADA)</h2>
@@ -669,6 +670,11 @@ async function makeReport(d,t){
 }
 function download(){ if(!lastReport) return; const a=document.createElement("a"); a.href=lastReport.url; a.download=lastReport.name; document.body.appendChild(a); a.click(); a.remove(); }
 $("btnDl").onclick=download;
+const latestRow=()=>[...rows].reverse().find(r=>r.mwh!=null);
+function updLatestBtn(){ const r=latestRow(); $("btnLatest").textContent=r?`📥 ดาวน์โหลด Report ล่าสุด (${dmy(r.rec_date).slice(0,5)} ${r.rec_time})`:"📥 ยังไม่มี Report"; $("btnLatest").disabled=!r; }
+$("btnLatest").onclick=async()=>{ const b=$("btnLatest"); b.disabled=true; b.textContent="⏳ กำลังสร้าง Report ล่าสุด…";
+  try{ await refresh(); const r=latestRow(); if(r){ await makeReport(r.rec_date,r.rec_time); $("reportCard").scrollIntoView({behavior:"smooth"}); } }
+  catch(e){ say("❌ สร้าง Report ไม่ได้: "+(e.message||e),"bad"); } updLatestBtn(); };
 $("btnShare").onclick=async()=>{ if(!lastReport) return; const file=new File([lastReport.blob],lastReport.name,{type:"image/png"});
   if(navigator.canShare&&navigator.canShare({files:[file]})) { try{ await navigator.share({files:[file],title:"รายงานขายไฟ F3"}); }catch(e){} }
   else download(); };
@@ -769,7 +775,7 @@ async function saveImp(){
 }
 async function refresh(){
   try{ await loadAll(); }catch(e){ $("tbody").innerHTML=`<tr><td colspan="8">โหลดไม่ได้: ${esc(e.message)}</td></tr>`; return; }
-  renderDay(); if($("tab-sum").classList.contains("on")) renderSummary();
+  renderDay(); updLatestBtn(); if($("tab-sum").classList.contains("on")) renderSummary();
 }
 $("vDate").value=today(); resetForm(); refresh(); placeAttCard();
 setInterval(()=>{ if(!editingId && !photo && $("tab-log").classList.contains("on")) refresh(); },60000);
