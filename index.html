@@ -611,57 +611,59 @@ function slotShift(d,t){ const h=+t.slice(0,2);
   return {date:d, starts:h>=20?["19:00","15:00"]:["15:00"]}; }
 async function makeReport(d,t){
   const r=rows.find(x=>x.rec_date===d&&x.rec_time===t); if(!r) return;
+  // ออกแบบให้อ่านได้บนมือถือโดยไม่ต้องซูม: ตัวอักษรใหญ่ ข้อมูลน้อยแต่ชัด
   const W=1600,H=900,S=2, c=document.createElement("canvas"); c.width=W*S; c.height=H*S;
   const g=c.getContext("2d"); g.scale(S,S);
   const FONT='"Noto Sans Thai","Leelawadee UI","Tahoma",sans-serif';
-  const txt=(s,x,y,size,col="#1d2430",w="400",al="left")=>{ g.font=`${w} ${size}px ${FONT}`; g.fillStyle=col; g.textAlign=al; g.fillText(s,x,y); };
-  const box=(x,y,w,h,col)=>{ g.fillStyle=col; g.beginPath(); g.roundRect(x,y,w,h,14); g.fill(); };
-  const barH=(x,y,w,p,col)=>{ box(x,y,w,12,"#e3e8ee"); if(p>0) box(x,y,Math.max(12,w*Math.min(1,p)),12,col); };
-  g.fillStyle="#f4f6f8"; g.fillRect(0,0,W,H);
-  g.fillStyle="#0d2a4a"; g.fillRect(0,0,W,96);
-  txt("⚡ รายงานขายไฟ โรงงาน 3",40,60,36,"#fff","700");
-  txt(`${dmy(d)}  รอบ ${t}  ·  ${r.shift||shiftOf(t)}`,W-40,60,30,"#fff","600","right");
-  // รอบนี้
-  const tgt=r.hrs?r.hrs*TARGET_HR:2*TARGET_HR, ok=r.mwh!=null&&r.mwh>=tgt;
-  box(40,120,500,360,"#fff");
-  txt("รอบนี้",64,165,26,"#6b7684","600");
-  txt("ขายออก",64,215,22,"#6b7684"); txt(`${f(r.mwh,3)} MWh`,64,262,44,ok?"#14864a":"#c0392b","700");
-  txt(`เป้า ${f(tgt,1)} MWh · เฉลี่ย ${f(r.mw,2)} MW (เป้า ${TARGET_HR})`,64,298,21);
-  txt(`kWH-  ${(+r.meter_kwh).toLocaleString()}`,64,345,22,"#1d2430","600");
-  txt(`kWH+  ${r.kwh_import!=null?(+r.kwh_import).toLocaleString():"-"}`,64,378,22,"#1d2430","600");
-  const imp=Math.max(0,r.imp||0);
-  txt(`รับเข้า ${f(imp,3)} MWh`,64,420,24,imp>0?"#b7791f":"#14864a","700");
-  if(imp>0){ g.save(); g.beginPath(); g.rect(64,430,460,40); g.clip(); txt(`เหตุผล: ${r.import_reason||"-"}`,64,458,20,"#b7791f"); g.restore(); }
-  // สะสม
+  const GOOD="#14864a", BAD="#c0392b", MUT="#5b6673", INK="#1d2430", IMP="#b7791f";
+  const txt=(s,x,y,size,col=INK,w="400",al="left",maxW)=>{ g.font=`${w} ${size}px ${FONT}`; g.fillStyle=col; g.textAlign=al; maxW?g.fillText(s,x,y,maxW):g.fillText(s,x,y); };
+  const box=(x,y,w,h,col,rad=18)=>{ g.fillStyle=col; g.beginPath(); g.roundRect(x,y,w,h,rad); g.fill(); };
+  const barH=(x,y,w,p,col)=>{ box(x,y,w,16,"#e3e8ee",8); if(p>0) box(x,y,Math.max(16,w*Math.min(1,p)),16,col,8); };
+  g.fillStyle="#eef1f4"; g.fillRect(0,0,W,H);
+  g.fillStyle="#0d2a4a"; g.fillRect(0,0,W,110);
+  txt("⚡ ขายไฟ F3",40,74,52,"#fff","700");
+  txt(`${dmy(d)}  รอบ ${t}`,W-40,74,52,"#fff","700","right");
+  // ตัวเลขสะสม
   const dk=dayOf(r), byDay=totalsBy(dayOf), byMon=totalsBy(x=>dayOf(x).slice(0,7));
   const dayV=(byDay[dk]||{}).mwh||0, monV=(byMon[dk.slice(0,7)]||{}).mwh||0;
-  let monDays=0,seaDays=0; for(let x=SEASON_START;x<=dk;x=addDays(x,1)){ seaDays++; if(x.startsWith(dk.slice(0,7))) monDays++; }
+  let monDays=0; for(let x=SEASON_START;x<=dk;x=addDays(x,1)) if(x.startsWith(dk.slice(0,7))) monDays++;
   const seaV=rows.filter(x=>inSeason(x)&&dayOf(x)<=dk&&ts(x)<=ts(r)).reduce((s,x)=>s+x.mwh,0);
-  box(560,120,1000,360,"#fff"); txt("สะสม (ขายออก)",584,165,26,"#6b7684","600");
-  [[`ยอดวันที่ ${dmy(dk)}`,dayV,TARGET_DAY],[`เดือน ${monthName(dk.slice(0,7))}`,monV,monDays*TARGET_DAY],["ฤดูหีบ 26/27",seaV,seaDays*TARGET_DAY]].forEach(([lb,v,tg],i)=>{
-    const y=215+i*90, p=tg?v/tg:0;
-    txt(lb,584,y,22,"#1d2430","600"); txt(`${f(v,2)} / ${f(tg,0)} MWh`,1536,y,24,"#1d2430","700","right");
-    barH(584,y+16,952,p,p>=1?"#14864a":"#c0392b"); txt(`${f(p*100,1)}%`,1536,y+52,20,p>=1?"#14864a":"#c0392b","600","right");
-  });
-  // กราฟรายชั่วโมง (MW เฉลี่ย) — ค่ามิเตอร์ทุก 2 ชม. เฉลี่ยลงแต่ละชั่วโมงตามเวลาจริง
-  box(40,500,940,370,"#fff"); txt(`กำลังขายเฉลี่ยรายชั่วโมง วันที่ ${dmy(dk)} (MW) · เส้นเป้า ${TARGET_HR} MW`,64,542,22,"#6b7684","600");
+  const tgt=r.hrs?r.hrs*TARGET_HR:2*TARGET_HR, ok=r.mwh!=null&&r.mwh>=tgt-0.005, imp=Math.max(0,r.imp||0);
+  // 4 ช่องใหญ่
+  const TY=130, TH=340, TW=365, tx=i=>40+i*(TW+20);
+  const tile=(i,label,val,unit,col)=>{ box(tx(i),TY,TW,TH,"#fff"); txt(label,tx(i)+28,TY+58,36,MUT,"600","left",TW-56);
+    txt(val,tx(i)+28,TY+160,80,col,"700","left",TW-56); txt(unit,tx(i)+28,TY+210,34,MUT,"600"); };
+  tile(0,"รอบนี้ ขาย",f(r.mwh,3),"MWh",ok?GOOD:BAD);
+  txt(`เฉลี่ย ${f(r.mw,2)} MW`,tx(0)+28,TY+262,36,ok?GOOD:BAD,"700");
+  txt(imp>0?`รับเข้า ${f(imp,3)}`:"ไม่มีไฟรับเข้า",tx(0)+28,TY+312,32,imp>0?IMP:GOOD,"700","left",TW-56);
+  const pd=dayV/TARGET_DAY, mt=monDays*TARGET_DAY, pm=mt?monV/mt:0;
+  tile(1,`ยอดวัน ${dmy(dk).slice(0,5)}`,f(dayV,2),`MWh / เป้า ${TARGET_DAY}`,pd>=1?GOOD:INK);
+  barH(tx(1)+28,TY+246,TW-56,pd,pd>=1?GOOD:BAD); txt(`${f(pd*100,0)}%`,tx(1)+28,TY+312,40,pd>=1?GOOD:BAD,"700");
+  tile(2,`เดือน ${monthName(dk.slice(0,7))}`,f(monV,1),`MWh / เป้า ${f(mt,0)}`,pm>=1?GOOD:INK);
+  barH(tx(2)+28,TY+246,TW-56,pm,pm>=1?GOOD:BAD); txt(`${f(pm*100,0)}%`,tx(2)+28,TY+312,40,pm>=1?GOOD:BAD,"700");
+  tile(3,"สะสมฤดูหีบ 26/27",f(seaV,1),"MWh",INK);
+  txt(`ตั้งแต่ ${dmy(SEASON_START).slice(0,5)}`,tx(3)+28,TY+290,32,MUT,"600");
+  // กราฟ MW รายชั่วโมง
+  const GY=490, GH=390;
+  box(40,GY,1040,GH,"#fff"); txt(`MW รายชั่วโมง · เส้นเป้า ${TARGET_HR} MW`,68,GY+50,34,MUT,"600");
   const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
-  const cx=80,cy=830,ch=250,cw=880/24, maxV=Math.max(5,...hrs.map(h=>h?h.mw:0))*1.1;
-  g.strokeStyle="#c0392b"; g.setLineDash([8,6]); g.lineWidth=2; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+880,ty); g.stroke(); g.setLineDash([]);
-  txt(`${TARGET_HR} MW`,cx+880,ty-6,14,"#c0392b","600","right");
+  const cx=60,cy=GY+GH-48,ch=240,cw=1000/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
+  g.strokeStyle=BAD; g.setLineDash([10,8]); g.lineWidth=3; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+1000,ty); g.stroke(); g.setLineDash([]);
   hrs.forEach((h,i)=>{ const x=cx+i*cw+4, bw=cw-8;
-    if(h){ const v=h.mw, hh=ch*Math.max(0,v)/maxV; box(x,cy-hh,bw,hh||2,v>=TARGET_HR?"#14864a":"#c0392b"); txt(f(v,1),x+bw/2,cy-hh-6,13,"#1d2430","600","center"); }
-    txt(String(i).padStart(2,"0"),x+bw/2,cy+24,13,cur.has(i)?"#0b6bcb":"#6b7684",cur.has(i)?"700":"400","center"); });
+    if(h){ const v=h.mw, hh=ch*Math.max(0,v)/maxV, good=+v.toFixed(2)>=TARGET_HR; box(x,cy-hh,bw,hh||3,good?GOOD:BAD,6);
+      if(i%2===1) txt(f(v,2),x+bw/2-(i%2===1?cw/2:0),cy-hh-10,24,INK,"700","center"); }
+    if(i%2===0) txt(String(i).padStart(2,"0"),x+bw/2,cy+36,26,cur.has(i)?"#0b6bcb":MUT,cur.has(i)?"700":"600","center"); });
   // เช็คชื่อ
-  box(1000,500,560,370,"#fff");
+  box(1100,GY,460,GH,"#fff");
   const ss=slotShift(d,t); let att=[], st="";
   for(const s0 of ss.starts){ const {data}=await sb.from(ATT).select("emp_name,status,checked_by").eq("att_date",ss.date).eq("shift_start",s0); if(data&&data.length){ att=data; st=s0; break; } }
-  txt(`เช็คชื่อ ${st?STARTS[st].label:"กะนี้"}`,1024,542,22,"#6b7684","600");
-  if(att.length){ const col={"มา":"#14864a","สาย":"#b7791f","ลา":"#0b6bcb","ขาด":"#c0392b"};
-    att.slice(0,8).forEach((a,i)=>{ const y=585+i*34; txt(a.emp_name,1024,y,20); txt(a.status,1536,y,20,col[a.status]||"#1d2430","700","right"); });
-    txt(`ผู้เช็ค: ${att[0].checked_by||"-"}`,1024,850,18,"#6b7684");
-  } else txt("ยังไม่ได้เช็คชื่อกะนี้",1024,590,20,"#c0392b");
-  txt(`สร้างเมื่อ ${new Date().toLocaleString("th-TH")} · tinyurl.com/kppp-powersale`,W/2,H-8,14,"#6b7684","400","center");
+  txt(`เช็คชื่อ ${st?STARTS[st].label:"กะนี้"}`,1126,GY+50,34,MUT,"600","left",410);
+  if(att.length){ const col={"มา":GOOD,"สาย":IMP,"ลา":"#0b6bcb","ขาด":BAD}, n=att.length;
+    const show=n>7?att.slice(0,6):att;
+    show.forEach((a,i)=>{ const y=GY+104+i*44; txt(a.emp_name,1126,y,30,INK,"400","left",300); txt(a.status,1534,y,30,col[a.status]||INK,"700","right"); });
+    if(n>7) txt(`+ อีก ${n-6} คน`,1126,GY+104+6*44,28,MUT,"600");
+  } else txt("ยังไม่ได้เช็คชื่อ",1126,GY+110,32,BAD,"700");
+  txt(`tinyurl.com/kppp-powersale · ${new Date().toLocaleString("th-TH")}`,W/2,H-6,15,MUT,"400","center");
   const blob=await new Promise(res=>c.toBlob(res,"image/png"));
   const name=`ขายไฟF3_${d}_${t.replace(":","")}.png`;
   lastReport={blob,name,url:URL.createObjectURL(blob)};
