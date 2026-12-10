@@ -29,12 +29,19 @@ Deno.serve(async (req) => {
     const akey = Deno.env.get("ANTHROPIC_API_KEY");
     if (gkey) {
       // Google Gemini (ฟรี) — รุ่นหลักก่อน ถ้ายุ่ง (503) ลองใหม่ แล้วสลับรุ่นสำรอง (แต่ละรุ่นมีโควตาแยกกัน)
-      const models = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"].filter(Boolean))] as string[];
-      const t0 = Date.now(), DEADLINE = 120_000; // Supabase ตัดที่ 150 วินาที
+      // รุ่นเรียงจากแม่นสุด → สำรอง (แต่ละรุ่นมีโควตาแยกกัน) · รุ่นที่ไม่มี (404) จะถูกข้ามเอง
+      const models = [...new Set([Deno.env.get("GEMINI_MODEL"),
+        "gemini-flash-latest", "gemini-2.5-flash", "gemini-3-flash-preview",
+        "gemini-flash-lite-latest", "gemini-2.5-flash-lite",
+        "gemini-2.0-flash", "gemini-2.0-flash-lite"].filter(Boolean))] as string[];
+      const t0 = Date.now(), DEADLINE = 125_000; // Supabase ตัดที่ 150 วินาที
       const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const skip = new Set<string>(); // รุ่นที่ไม่มี/โควตาหมด → ไม่ลองซ้ำในรอบถัดไป
       let lastErr = "", lastStatus = 0;
-      outer: for (const model of models) {
-        for (let attempt = 1; attempt <= 2; attempt++) {
+      // วนทุกรุ่นหลายรอบจนกว่าจะได้คำตอบหรือหมดเวลา (ยุ่ง 503 มักหายในไม่กี่วินาที)
+      outer: for (let round = 1; round <= 4; round++) {
+        for (const model of models) {
+          if (skip.has(model)) continue;
           if (Date.now() - t0 > DEADLINE) break outer;
           let r: Response, j: any;
           try {
@@ -47,16 +54,19 @@ Deno.serve(async (req) => {
               }),
             });
             j = await r.json().catch(() => ({}));
-          } catch (e) { lastErr = String(e); lastStatus = 503; await sleep(3000); continue; }
+          } catch (e) { lastErr = String(e); lastStatus = 503; continue; }
           if (r.ok) {
             txt = (j.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || "").join("");
             if (txt) { usedModel = model; lastErr = ""; break outer; }
-            lastErr = "AI ไม่ตอบข้อความ"; lastStatus = 502; break; // ไปรุ่นถัดไป
+            lastErr = "AI ไม่ตอบข้อความ"; lastStatus = 502; continue;
           }
-          lastErr = j?.error?.message || `Gemini HTTP ${r.status}`; lastStatus = r.status;
-          if (r.status === 503 || r.status === 500 || /high demand|overload|unavailable/i.test(lastErr)) { if (attempt < 2) await sleep(4000); continue; } // ยุ่ง → ลองซ้ำ 1 ครั้ง
-          break; // 404/400 (ไม่มีรุ่นนี้) หรือ 429 (โควตารุ่นนี้หมด) → ข้ามไปรุ่นถัดไป
+          const msg = j?.error?.message || `Gemini HTTP ${r.status}`;
+          if (r.status === 404 || r.status === 400) { skip.add(model); if (!lastErr) lastErr = msg; continue; } // ไม่มีรุ่นนี้
+          lastErr = msg; lastStatus = r.status;
+          if (r.status === 429 || /quota|exhaust/i.test(msg)) skip.add(model); // โควตารุ่นนี้หมด
         }
+        if (models.every((m) => skip.has(m))) break;
+        await sleep(round * 5000); // ทุกรุ่นยุ่ง → รอ 5, 10, 15 วิ แล้ววนใหม่
       }
       if (lastErr || !txt) {
         const quota = lastStatus === 429 || /quota|exhaust|rate/i.test(lastErr);
