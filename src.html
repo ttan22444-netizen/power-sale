@@ -368,6 +368,10 @@ const CREWS = [
 ];
 const crewCode = p => String(p&&p.crew||"").replace(/^กะ/,"") || "-"; // "กะA" → "A"
 const shortName = n => String(n||"").replace(/\s+/g," ").trim(); // ชื่อเต็มพร้อมคำนำหน้า
+// แสดงผล: "กะB" (ชุดคน) → "ทีม B" · ค่าใน DB ยังเก็บแบบเดิม
+const teamTxt = v => String(v||"").replace(/· กะ([A-Z]+)$/,"· ทีม $1");
+const crewTeam = p => "ทีม "+crewCode(p);
+const codeTxt = c => { const k=CREWS.find(x=>x.codes.includes(c)); return k?k.name.replace(/\s*\((.+)\)/," $1"):(c==="ปกติ"?"เวลาปกติ 08–17":(c||"-")); };
 function slotCrew(d,t){
   const h=+t.slice(0,2); let best=null;
   for(const [dd,rel] of [[addDays(d,-1),h+24],[d,h]]){
@@ -384,12 +388,12 @@ const TEAMS = Object.values(ROSTER.people.reduce((m,p)=>{ const k=p.crew||"-"; (
   .map(t=>{ const hd=t.people.find(p=>p.role==="Unit Head")||t.people[0]; t.head=crewCode(hd); t.label=`กะอื่น · กะ${t.head}`; return t; });
 const teamOfShift = v => String(v||"").startsWith("กะอื่น") ? TEAMS.find(t=>String(v).endsWith("กะ"+t.head)) : null;
 const shiftOf = (t,d=$("fDate").value||today()) => { const c=slotCrew(d,t); return c?c.label:""; };
-$("fShift").innerHTML=`<option value="">❓ ยังไม่ระบุ — กะไหนเข้า?</option>`+TEAMS.map(t=>`<option>${esc(t.label)}</option>`).join("");
-function setShiftSel(v){ const sel=$("fShift"); if(v&&![...sel.options].some(o=>o.value===v)) sel.add(new Option(v,v),1); sel.value=v||""; renderCrewAsk(); }
+$("fShift").innerHTML=`<option value="">❓ ยังไม่ระบุ — ทีมไหนเข้า?</option>`+TEAMS.map(t=>`<option value="${esc(t.label)}">${esc(teamTxt(t.label))}</option>`).join("");
+function setShiftSel(v){ const sel=$("fShift"); if(v&&![...sel.options].some(o=>o.value===v)) sel.add(new Option(teamTxt(v),v),1); sel.value=v||""; renderCrewAsk(); }
 function renderCrewAsk(){ const v=$("fShift").value, box=$("crewAsk"); if(!box) return;
   box.style.display=v?"none":"";
-  box.innerHTML=`<div class="askQ">❓ รอบนี้เป็นกะอื่น (ไม่มีในตารางกะ) — <b>กะไหนเข้า?</b></div><div class="askBtns">`+
-    TEAMS.map((t,i)=>`<button type="button" data-team="${i}">กะ${esc(t.head)}<small>${t.people.map(p=>shortName(p.name)).join(", ")}</small></button>`).join("")+`</div>`;
+  box.innerHTML=`<div class="askQ">❓ รอบนี้เป็นกะอื่น (ไม่มีในตารางกะ) — <b>ทีมไหนเข้า?</b></div><div class="askBtns">`+
+    TEAMS.map((t,i)=>`<button type="button" data-team="${i}">ทีม ${esc(t.head)}<small>${t.people.map(p=>shortName(p.name)).join(", ")}</small></button>`).join("")+`</div>`;
   box.querySelectorAll("[data-team]").forEach(b=>b.onclick=()=>{ $("fShift").value=TEAMS[+b.dataset.team].label; renderCrewAsk(); updateNeed(); checkSave(); });
 }
 $("reasonBtns").innerHTML = REASONS.map(r=>`<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join("");
@@ -734,7 +738,7 @@ function fillShiftSel(){
   $("aShift").value=keys.includes(cur)?cur:keys[0];
 }
 $("aBy").innerHTML=`<option value="">— เลือก —</option>`+P.map(p=>`<option>${esc(p.name)}</option>`).join("");
-$("aAdd").innerHTML=`<option value="">เลือกชื่อ…</option>`+P.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.crew)})</option>`).join("");
+$("aAdd").innerHTML=`<option value="">เลือกชื่อ…</option>`+P.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(crewTeam(p))})</option>`).join("");
 async function loadAtt(){
   fillShiftSel(); extra=[];
   const d=$("aDate").value, s=$("aShift").value;
@@ -748,7 +752,7 @@ function renderAtt(){
   const d=$("aDate").value, sc=ROSTER.sched[d]||{}, sch=scheduled();
   const ids=[...new Set([...sch.map(p=>p.id), ...Object.keys(attState), ...extra])];
   $("aList").innerHTML = ids.length ? ids.map(id=>{ const p=PBY[id]||{name:id,crew:"",role:""}, st=attState[id]||{}, off=!sch.some(x=>x.id===id);
-    return `<div class="person" data-id="${id}"><div class="nm">${esc(p.name)}<small>${esc(p.role)} · ${esc(p.crew)} · ตาราง: ${esc(sc[id]||'-')}${off?' · <b>นอกตาราง</b>':''}</small></div>
+    return `<div class="person" data-id="${id}"><div class="nm">${esc(p.name)}<small>${esc(p.role)} · ${esc(p.crew?crewTeam(p):'-')} · วันนี้: ${esc(codeTxt(sc[id]))}${off?' · <b>นอกตาราง</b>':''}</small></div>
       <div class="st">${["มา","สาย","ลา","ขาด"].map(s=>`<button data-s="${s}" class="${st.status===s?'on':''}">${s}</button>`).join(" ")}</div>
       <input placeholder="หมายเหตุ" value="${esc(st.note||'')}"></div>`; }).join("")
     : `<p>ตารางกะไม่มีคนเข้ารอบนี้ในวันที่เลือก</p>`;
@@ -817,7 +821,7 @@ async function makeReport(d,t){
   g.fillStyle="#eef1f4"; g.fillRect(0,0,W,H);
   g.fillStyle="#0d2a4a"; g.fillRect(0,0,W,110);
   txt("⚡ ขายไฟ F3",40,74,52,"#fff","700");
-  const tm=teamOfShift(r.shift), crew=tm?{head:tm.head,name:"กะอื่น",people:tm.people}:slotCrew(d,t); txt(`${dmy(d).slice(0,5)}  รอบ ${t}${crew?"  ·  กะ"+crew.head:""}`,W-40,74,48,"#fff","700","right",1100);
+  const tm=teamOfShift(r.shift), crew=tm?{head:tm.head,name:"กะอื่น",people:tm.people}:slotCrew(d,t); txt(`${dmy(d).slice(0,5)}  รอบ ${t}${crew?"  ·  ทีม "+crew.head+" ("+crew.name.replace(/\s*\(.*$/,"")+")":""}`,W-40,74,48,"#fff","700","right",1100);
   // ตัวเลขสะสม
   const dk=dayOf(r), byDay=totalsBy(dayOf), byMon=totalsBy(x=>dayOf(x).slice(0,7));
   const dayV=(byDay[dk]||{}).mwh||0, monV=(byMon[dk.slice(0,7)]||{}).mwh||0;
@@ -853,7 +857,7 @@ async function makeReport(d,t){
   const ss=slotShift(d,t); let att=[];
   if(tm){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by,shift_start").eq("att_date",ss.date); att=(data||[]).filter(a=>tm.ids.includes(String(a.emp_id))); }
   else for(const s0 of ss.starts){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by").eq("att_date",ss.date).eq("shift_start",s0); if(data&&data.length){ att=data; break; } }
-  txt(`เช็คชื่อ ${crew?"กะ"+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):"กะนี้"}`,AX+26,GY+48,32,MUT,"600","left",AW-52);
+  txt(`เช็คชื่อ ${crew?"ทีม "+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):"กะนี้"}`,AX+26,GY+48,32,MUT,"600","left",AW-52);
   const sched=crew?crew.people:[], col={"มา":GOOD,"สาย":IMP,"ลา":"#2563eb","ขาด":BAD};
   const list=sched.map(p=>{ const a=att.find(x=>String(x.emp_id)===String(p.id)); return {name:shortName(p.name).replace(/^พี่/,""),status:a?a.status:null}; });
   att.filter(a=>!sched.some(p=>String(p.id)===String(a.emp_id))).forEach(a=>list.push({name:shortName(a.emp_name).replace(/^พี่/,""),status:a.status,extra:true}));
