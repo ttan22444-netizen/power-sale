@@ -19,3 +19,12 @@ create policy "att2_update" on public.attendance_f2 for update to anon using (tr
 -- (11 ธ.ค. 2026) F2 กรอกมิเตอร์ 4 ตัว ทุก 1 ชม. — meter_kwh = 52G − IDF − Refine − ACB5N (สุทธิสะสม)
 alter table public.power_sale_f2 add column if not exists m_52g numeric, add column if not exists m_idf numeric,
   add column if not exists m_ref numeric, add column if not exists m_acb numeric;
+
+-- (11 ธ.ค. 2026) ยอดยกมา F2 — วันที่ไม่มีเลขมิเตอร์ (ยอดรวม kWh ต่อวัน)
+create table if not exists public.power_sale_f2_manual (
+  id bigint generated always as identity primary key, day date not null unique, kwh numeric not null,
+  hrs numeric not null default 24, note text, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+alter table public.power_sale_f2_manual enable row level security;
+create policy "psm2_read" on public.power_sale_f2_manual for select to anon using (true);
+create policy "psm2_insert" on public.power_sale_f2_manual for insert to anon with check (true);
+create policy "psm2_update" on public.power_sale_f2_manual for update to anon using (true) with check (true);

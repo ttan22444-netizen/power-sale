@@ -197,6 +197,18 @@
       <tbody id="tbody"><tr><td colspan="8">กำลังโหลด…</td></tr></tbody>
     </table></div>
   </div>
+  <div class="card" id="manCard" style="display:none">
+    <h2>📌 ยอดยกมา (วันที่ไม่มีเลขมิเตอร์)</h2>
+    <div class="msg" style="color:var(--mut)">ใส่ยอดขายไฟรวมของวันนั้น (kWh) — ใช้เฉพาะช่วงที่ยังไม่ได้กรอกมิเตอร์ในเว็บ</div>
+    <div class="grid">
+      <div><label>วันที่</label><input type="date" id="manDay"></div>
+      <div><label>ยอดขายไฟ (kWh)</label><input id="manKwh" inputmode="numeric" placeholder="เช่น 3670"></div>
+      <div><label>ครอบคลุมกี่ชั่วโมง</label><input id="manHrs" inputmode="numeric" value="24"></div>
+      <div><label>หมายเหตุ</label><input id="manNote" placeholder="เช่น ถึง 08:00"></div>
+    </div>
+    <div class="row"><button class="pri" id="manSave">💾 บันทึกยอดยกมา</button></div>
+    <div class="msg" id="manMsg"></div>
+  </div>
   <div class="card" id="impCard">
     <h2>📂 นำเข้าไฟล์จาก SCADA</h2>
     <div class="msg" style="color:var(--mut)">52A Daily Report (.xlsx) หรือ Measuring Data Log (.csv) · เลือกได้หลายไฟล์ · ใช้เฉพาะเวลา :00 ทุก 2 ชม. · รอบที่บันทึกไว้แล้วจะข้าม</div>
@@ -287,7 +299,7 @@ const iso = d => { const x=new Date(d); x.setMinutes(x.getMinutes()-x.getTimezon
 const today = () => iso(new Date());
 const addDays = (s,n) => { const d=new Date(s+"T00:00:00"); d.setDate(d.getDate()+n); return iso(d); };
 const tsOf = (d,t) => new Date(d+"T"+t+":00").getTime();
-const ts = r => tsOf(r.rec_date, r.rec_time);
+const ts = r => r._ts ?? tsOf(r.rec_date, r.rec_time);
 // วันของยอดขาย: รอบ 00:00 = ปิดยอดของวันก่อนหน้า (แบบ 52A Daily Report)
 const dayOf = r => r.rec_time==="00:00" ? addDays(r.rec_date,-1) : r.rec_date;
 // MW เฉลี่ยของแต่ละชั่วโมง 00–23 ของวัน d: ชั่วโมง h อยู่ในช่วงของบันทึกที่ครอบ [h, h+1) (เวลาก่อนหน้า → เวลาบันทึก)
@@ -328,6 +340,11 @@ async function loadAll(){
     } else { r.mwh=r.hrs=r.mw=r.imp=null; }
     prev=r;
   }
+  // ยอดยกมา (วันที่ไม่มีเลขมิเตอร์) — โหมดกรอกมิเตอร์เท่านั้น
+  if(METERS){ const {data,error}=await sb.from(TABLE+"_manual").select("*").gte("day",SEASON_START).order("day");
+    if(!error) for(const m of data||[]){ const h=+m.hrs||24;
+      all.push({id:"m"+m.id, manual:m, rec_date:m.day, rec_time:"ยกมา", _ts:tsOf(m.day,"00:00")+h*3.6e6, mwh:(+m.kwh)/1000, hrs:h, mw:null, imp:0, import_reason:m.note||"", images:[]}); }
+    all.sort((a,b)=>ts(a)-ts(b)); }
   rows = all;
 }
 const inSeason = r => dayOf(r) >= SEASON_START && r.mwh!=null && r.mwh>=0;
@@ -504,7 +521,7 @@ $("btnManual").onclick=()=>{
   if(String(mi).length<6||String(pl).length<6) return aiMsg("❌ ตัวเลขสั้นผิดปกติ ตรวจกับรูปอีกครั้ง","bad");
   evaluate({quality:"ok",manual:true,rows:[{hour:need,kwh_minus:mi,kwh_plus:pl,confident:true}]});
 };
-function prevRow(t){ return [...rows].reverse().find(r=>ts(r)<t && r.id!==editingId); }
+function prevRow(t){ return [...rows].reverse().find(r=>!r.manual && ts(r)<t && r.id!==editingId); }
 function evaluate(out){
   ai={raw:out}; if(!manual){ $("fMinus").value=""; $("fPlus").value=""; }
   const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${$("fTime").value}`;
@@ -570,8 +587,15 @@ if(METERS){
   MTR.forEach(k=>$(k).addEventListener("input",evalMeters));
   $("mtrBox").style.display=""; $("photoSteps").style.display="none";
   $("fTimeLbl").textContent="รอบเวลา (ทุก 1 ชม.)"; $("reasonLbl").textContent="⚠️ ขายติดลบ (ดึงไฟเข้า) — เลือกเหตุผล";
-  $("impCard").style.display="none"; $("saveNo").textContent="3"; $("thMeter").textContent="สุทธิ (MWh)";
+  $("impCard").style.display="none"; $("manCard").style.display=""; $("manDay").value=today(); $("saveNo").textContent="3"; $("thMeter").textContent="สุทธิ (MWh)";
 }
+if(METERS) $("manSave").onclick=async()=>{
+  const day=$("manDay").value, kwh=numIn("manKwh"), hrs=+$("manHrs").value||24, m=$("manMsg");
+  if(!day||!Number.isFinite(kwh)) return (m.textContent="❌ ใส่วันที่และยอด kWh", m.className="msg bad");
+  const {error}=await sb.from(TABLE+"_manual").upsert({day,kwh,hrs,note:$("manNote").value.trim()||null,updated_at:new Date().toISOString()},{onConflict:"day"});
+  if(error){ m.textContent="❌ "+error.message; m.className="msg bad"; return; }
+  m.textContent=`✅ บันทึกยอดยกมา ${dmy(day)} = ${kwh.toLocaleString()} kWh`; m.className="msg ok"; $("manKwh").value=""; $("manNote").value=""; await refresh();
+};
 function reasonText(){ const t=$("reasonText").value.trim(); return reason ? (reason==="อื่นๆ"? t : reason+(t?" — "+t:"")) : ""; }
 function checkSave(){
   const needR=$("reasonBox").style.display!=="none";
@@ -621,6 +645,7 @@ function renderDay(){
     <div class="kpi imp"><small>รับเข้าวันนี้</small><b class="${imp>0?'imp':''}">${f(imp,3)} MWh</b></div>
     <div class="kpi"><small>จำนวนบันทึก</small><b>${list.length}/${24/STEP_H}</b></div>`;
   $("tbody").innerHTML = list.length ? list.map(r=>{
+    if(r.manual) return `<tr style="background:#fff8e1"><td>📌 ยกมา</td><td class="num">–</td><td class="num">${f(r.mwh,3)}</td><td class="num">${f(r.mwh/r.hrs,2)}</td><td class="num">–</td><td>${esc((r.hrs<24?r.hrs+" ชม. · ":"")+(r.manual.note||""))}</td><td></td><td></td></tr>`;
     const tgt=r.hrs?r.hrs*TARGET_HR:null, cls=r.mwh==null?'':(r.mwh>=tgt?'good':'low');
     return `<tr><td>${r.rec_date!==d?"24:00":esc(r.rec_time)}</td><td class="num">${f(r.meter_mwh,3)}</td>
       <td class="num ${cls}">${f(r.mwh,3)}</td><td class="num ${cls}">${f(r.mw,2)}</td>
@@ -844,7 +869,7 @@ async function makeReport(d,t){
 }
 function download(){ if(!lastReport) return; const a=document.createElement("a"); a.href=lastReport.url; a.download=lastReport.name; document.body.appendChild(a); a.click(); a.remove(); }
 $("btnDl").onclick=download;
-const latestRow=()=>[...rows].reverse().find(r=>r.mwh!=null);
+const latestRow=()=>[...rows].reverse().find(r=>r.mwh!=null&&!r.manual);
 function updLatestBtn(){ const r=latestRow(); $("btnLatest").textContent=r?`📥 ดาวน์โหลด Report ล่าสุด (${dmy(r.rec_date).slice(0,5)} ${r.rec_time})`:"📥 ยังไม่มี Report"; $("btnLatest").disabled=!r; }
 $("btnLatest").onclick=async()=>{ const b=$("btnLatest"); b.disabled=true; b.textContent="⏳ กำลังสร้าง Report ล่าสุด…";
   try{ await refresh(); const r=latestRow(); if(r){ await makeReport(r.rec_date,r.rec_time); showReportBig(); } }
