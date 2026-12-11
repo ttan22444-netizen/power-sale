@@ -97,7 +97,7 @@
   .person input{flex:1 1 160px;padding:8px}
   .chip{display:inline-block;background:#eef1f4;border-radius:12px;padding:2px 8px;font-size:12px;margin:2px}
   .reasons button{margin:0 6px 6px 0}.reasons button.on{background:var(--warn);color:#fff}
-  .mtrGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .mtrGrid label{font-size:17px;font-weight:700} .mtrGrid input{font-size:24px;padding:12px;font-weight:700}
+  .mtrGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .mtrGrid label{font-size:17px;font-weight:700} .mtrGrid input{font-size:24px;padding:12px;font-weight:700} .kwhLbl{display:block;color:var(--mut);font-size:14px;margin-top:2px}
   .calcBox{margin-top:12px;border-radius:12px;padding:12px 14px;font-size:18px;line-height:1.6;white-space:pre-line}
   #reportBox img{width:100%;border-radius:8px;border:1px solid var(--line)}
 </style>
@@ -135,12 +135,12 @@
       </select></div>
     </div>
     <div id="mtrBox" style="display:none">
-      <div class="step"><span class="no">2</span> กรอกเลขหน้ามิเตอร์ (kWh)</div>
+      <div class="step"><span class="no">2</span> กรอกเลขหน้ามิเตอร์ (มีจุดทศนิยมได้ · เว็บคูณ 100 ให้)</div>
       <div class="mtrGrid">
-        <div><label>⚡ 52G (ผลิต)</label><input id="m_52g" inputmode="numeric" placeholder="เลขมิเตอร์"></div>
-        <div><label>IDF 160T (โหลด)</label><input id="m_idf" inputmode="numeric" placeholder="เลขมิเตอร์"></div>
-        <div><label>Refine 9N (โหลด)</label><input id="m_ref" inputmode="numeric" placeholder="เลขมิเตอร์"></div>
-        <div><label>ACB5N (โหลด)</label><input id="m_acb" inputmode="numeric" placeholder="เลขมิเตอร์"></div>
+        <div><label>⚡ 52G (ผลิต)</label><input id="m_52g" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_52g_kwh"></small></div>
+        <div><label>IDF 160T (โหลด)</label><input id="m_idf" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_idf_kwh"></small></div>
+        <div><label>Refine 9N (โหลด)</label><input id="m_ref" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_ref_kwh"></small></div>
+        <div><label>ACB5N (โหลด)</label><input id="m_acb" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_acb_kwh"></small></div>
       </div>
       <div id="mtrCalc"></div>
     </div>
@@ -287,6 +287,7 @@ const AI_URL = SUPABASE_URL + "/functions/v1/read-meter";
 const SEASON_START = "2026-12-08";
 const TARGET_DAY = 70, TARGET_HR = 3, MAX_MW = 5;
 const MODE = "photo"; // "photo" = ถ่ายรูป SCADA · "meters" = กรอกมิเตอร์ 4 ตัว ทุก 1 ชม.
+const MTR_MULT = 100; // F2: เลขหน้ามิเตอร์ × 100 = kWh
 const METERS = MODE==="meters", STEP_H = METERS?1:2, MTR = ["m_52g","m_idf","m_ref","m_acb"];
 const REASONS = ["ไฟฟ้าหลุดขนาน", "TG Trip / เครื่องหยุดฉุกเฉิน", "ไอน้ำไม่พอ / ลดโหลด", "อื่นๆ"];
 const ROSTER = /*ROSTER*/null;
@@ -364,6 +365,7 @@ const CREWS = [
   {start:"19:00",s:19,e:31,codes:["กะBC","กะBCH"],name:"กะดึก (19–07)"},
   {start:"23:00",s:23,e:32,codes:["กะC","กะCH"],  name:"กะดึก (23–08)"},
 ];
+const crewCode = p => String(p&&p.crew||"").replace(/^กะ/,"") || "-"; // "กะA" → "A"
 const shortName = n => "พี่"+String(n||"").replace(/^(นาย|น\.ส\.|นางสาว|นาง)\s*/,"").split(/\s+/)[0];
 function slotCrew(d,t){
   const h=+t.slice(0,2); let best=null;
@@ -371,22 +373,22 @@ function slotCrew(d,t){
     const sc=(ROSTER&&ROSTER.sched[dd])||{};
     for(const c of CREWS){ if(rel<c.s||rel>c.e) continue;
       const ppl=ROSTER.people.filter(p=>c.codes.includes(sc[p.id])); if(!ppl.length) continue;
-      const el=rel-c.s; if(!best||el<best.el){ const hd=ppl.find(p=>p.role==="Unit Head")||ppl[0]; best={el,date:dd,start:c.start,name:c.name,head:shortName(hd.name),people:ppl}; } }
+      const el=rel-c.s; if(!best||el<best.el){ const hd=ppl.find(p=>p.role==="Unit Head")||ppl[0]; best={el,date:dd,start:c.start,name:c.name,head:crewCode(hd),people:ppl}; } }
   }
-  if(best) best.label=`${best.name} · ${best.head}`;
+  if(best) best.label=`${best.name} · กะ${best.head}`;
   return best;
 }
 // ชุดกะ (ทีม) ตามกลุ่มในตารางกะ — ใช้ถามเมื่อเป็นกะอื่นๆ (ปกติ/หยุด/ไม่มีในตาราง) หรือมีการสลับกะ
 const TEAMS = Object.values(ROSTER.people.reduce((m,p)=>{ const k=p.crew||"-"; (m[k]=m[k]||{key:k,ids:[],people:[]}); m[k].ids.push(String(p.id)); m[k].people.push(p); return m; },{}))
-  .map(t=>{ const hd=t.people.find(p=>p.role==="Unit Head")||t.people[0]; t.head=shortName(hd.name); t.label=`กะอื่น · ชุด${t.head}`; return t; });
-const teamOfShift = v => TEAMS.find(t=>String(v||"").includes("ชุด"+t.head));
+  .map(t=>{ const hd=t.people.find(p=>p.role==="Unit Head")||t.people[0]; t.head=crewCode(hd); t.label=`กะอื่น · กะ${t.head}`; return t; });
+const teamOfShift = v => String(v||"").startsWith("กะอื่น") ? TEAMS.find(t=>String(v).endsWith("กะ"+t.head)) : null;
 const shiftOf = (t,d=$("fDate").value||today()) => { const c=slotCrew(d,t); return c?c.label:""; };
-$("fShift").innerHTML=`<option value="">❓ ยังไม่ระบุ — กะชุดไหนเข้า?</option>`+TEAMS.map(t=>`<option>${esc(t.label)}</option>`).join("");
+$("fShift").innerHTML=`<option value="">❓ ยังไม่ระบุ — กะไหนเข้า?</option>`+TEAMS.map(t=>`<option>${esc(t.label)}</option>`).join("");
 function setShiftSel(v){ const sel=$("fShift"); if(v&&![...sel.options].some(o=>o.value===v)) sel.add(new Option(v,v),1); sel.value=v||""; renderCrewAsk(); }
 function renderCrewAsk(){ const v=$("fShift").value, box=$("crewAsk"); if(!box) return;
   box.style.display=v?"none":"";
-  box.innerHTML=`<div class="askQ">❓ รอบนี้เป็นกะอื่น (ไม่มีในตารางกะ) — <b>กะชุดไหนเข้า?</b></div><div class="askBtns">`+
-    TEAMS.map((t,i)=>`<button type="button" data-team="${i}">ชุด${esc(t.head)}<small>${t.people.map(p=>shortName(p.name).replace(/^พี่/,"")).join(", ")}</small></button>`).join("")+`</div>`;
+  box.innerHTML=`<div class="askQ">❓ รอบนี้เป็นกะอื่น (ไม่มีในตารางกะ) — <b>กะไหนเข้า?</b></div><div class="askBtns">`+
+    TEAMS.map((t,i)=>`<button type="button" data-team="${i}">กะ${esc(t.head)}<small>${t.people.map(p=>shortName(p.name).replace(/^พี่/,"")).join(", ")}</small></button>`).join("")+`</div>`;
   box.querySelectorAll("[data-team]").forEach(b=>b.onclick=()=>{ $("fShift").value=TEAMS[+b.dataset.team].label; renderCrewAsk(); updateNeed(); checkSave(); });
 }
 $("reasonBtns").innerHTML = REASONS.map(r=>`<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join("");
@@ -403,6 +405,7 @@ function setManual(on){
   $("confirmRow").style.display="none"; $("fConfirm").checked=false;
   if(!photo) aiMsg("👉 ถ่ายรูปจอก่อน (ใช้เป็นหลักฐาน) แล้วกด ✔️ ตรวจตัวเลข","info");
   checkSave(); }));
+const decIn=id=>{ const t=String($(id).value).replace(/[, ]/g,""); return /^\d+(\.\d+)?$/.test(t)?parseFloat(t):NaN; };
 const numIn=id=>parseInt(String($(id).value).replace(/[^0-9]/g,""),10);
 
 function resetForm(){
@@ -564,18 +567,22 @@ function evaluate(out){
 let mtr=null;
 function evalMeters(){
   mtr=null; const box=$("mtrCalc"); if(!box) return;
-  const v=Object.fromEntries(MTR.map(k=>[k,numIn(k)]));
+  const raw=Object.fromEntries(MTR.map(k=>[k,decIn(k)]));
+  MTR.forEach(k=>{ const el=$(k+"_kwh"); if(el) el.textContent=Number.isFinite(raw[k])?`× ${MTR_MULT} = ${Math.round(raw[k]*MTR_MULT).toLocaleString()} kWh`:""; });
+  const v=Object.fromEntries(MTR.map(k=>[k,Number.isFinite(raw[k])?Math.round(raw[k]*MTR_MULT):NaN]));
   const show=(t,c)=>{ box.innerHTML=`<div class="calcBox alert ${c}">${t}</div>`; };
   if(MTR.some(k=>!Number.isFinite(v[k]))){ $("reasonBox").style.display="none"; show("กรอกเลขให้ครบ 4 ช่อง แล้วเว็บจะคำนวณให้","info"); return checkSave(); }
   const net=v.m_52g-v.m_idf-v.m_ref-v.m_acb, t=tsOf($("fDate").value,$("fTime").value), prev=prevRow(t);
-  if(!prev){ mtr={...v,net,sale:0}; $("reasonBox").style.display="none"; show("✅ บันทึกได้ (รอบแรก ยังไม่มีค่าก่อนหน้าให้คำนวณ)","ok"); return checkSave(); }
+  const store=Object.fromEntries(MTR.map(k=>[k,raw[k]]));
+  if(!prev){ mtr={...store,net,sale:0}; $("reasonBox").style.display="none"; show("✅ บันทึกได้ (รอบแรก ยังไม่มีค่าก่อนหน้าให้คำนวณ)","ok"); return checkSave(); }
   const nm={m_52g:"52G",m_idf:"IDF 160T",m_ref:"Refine 9N",m_acb:"ACB5N"}, h=(t-ts(prev))/3.6e6;
   if(MTR.some(k=>prev[k]==null)){ show(`⚠️ รอบก่อนหน้า (${prev.rec_time}) ไม่มีเลขมิเตอร์ครบ 4 ตัว — คำนวณจากยอดสุทธิแทน`,"info"); }
-  const d=Object.fromEntries(MTR.map(k=>[k,prev[k]!=null?v[k]-prev[k]:null]));
+  const pk=k=>prev[k]!=null?Math.round(prev[k]*MTR_MULT):null;
+  const d=Object.fromEntries(MTR.map(k=>[k,pk(k)!=null?v[k]-pk(k):null]));
   const down=MTR.filter(k=>d[k]!=null&&d[k]<0);
   if(down.length){ $("reasonBox").style.display="none"; show(`❌ ${down.map(k=>nm[k]).join(", ")} น้อยกว่ารอบก่อน (${prev.rec_time}) — เลขมิเตอร์ต้องเพิ่มขึ้นเสมอ ตรวจตัวเลขอีกครั้ง`,"bad"); return checkSave(); }
-  const sale=net-prev.meter_kwh, mw=h>0?sale/1000/h:0;
-  mtr={...v,net,sale};
+  const sale = MTR.every(k=>d[k]!=null) ? d.m_52g-d.m_idf-d.m_ref-d.m_acb : net-prev.meter_kwh, mw=h>0?sale/1000/h:0;
+  mtr={...store,net,sale};
   const line=k=>d[k]!=null?`${nm[k]} ${d[k].toLocaleString()} kWh`:"";
   let t1=`ช่วง ${prev.rec_time} → ${$("fTime").value} (${f(h,1)} ชม.)\n${line("m_52g")}\nโหลด: ${[line("m_idf"),line("m_ref"),line("m_acb")].filter(Boolean).join(" · ")}\n`;
   t1+= sale>=0 ? `<b>ขายไฟ ${f(sale/1000,3)} MWh · เฉลี่ย ${f(mw,2)} MW</b> (เป้า ${TARGET_HR} MW)` : `<b>⚠️ ติดลบ ${f(-sale/1000,3)} MWh = ดึงไฟเข้า</b> — เลือกเหตุผลด้านล่าง`;
@@ -665,7 +672,7 @@ $("tbody").onclick=async e=>{
   if(r.imp>0){ $("reasonBox").style.display=""; const known=REASONS.find(x=>(r.import_reason||"").startsWith(x));
     if(known && known!=="อื่นๆ"){ setReason(known); $("reasonText").value=(r.import_reason||"").slice(known.length).replace(/^ — /,""); }
     else if(r.import_reason){ setReason("อื่นๆ"); $("reasonText").value=r.import_reason; } }
-  if(METERS){ MTR.forEach(k=>$(k).value=r[k]!=null?(+r[k]).toLocaleString():""); evalMeters(); }
+  if(METERS){ MTR.forEach(k=>$(k).value=r[k]!=null?String(+r[k]):""); evalMeters(); }
   else aiMsg("แก้ไขรายการเดิม: แก้เหตุผลได้เลย · ถ้าจะแก้ตัวเลขต้องถ่ายรูปใหม่","info");
   $("formTitle").textContent=`แก้ไข ${dmy(r.rec_date)} ${r.rec_time}`; $("formCard").classList.add("editing");
   $("btnCancel").style.display=""; checkSave(); window.scrollTo({top:$("formCard").offsetTop-10,behavior:"smooth"});
