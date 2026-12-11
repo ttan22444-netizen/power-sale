@@ -139,8 +139,8 @@
       <div class="mtrGrid">
         <div><label>⚡ 52G (ผลิต)</label><input id="m_52g" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_52g_kwh"></small></div>
         <div><label>IDF 160T (โหลด)</label><input id="m_idf" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_idf_kwh"></small></div>
-        <div><label>Refine 9N (โหลด)</label><input id="m_ref" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_ref_kwh"></small></div>
-        <div><label>ACB5N (โหลด)</label><input id="m_acb" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_acb_kwh"></small></div>
+        <div><label>Refine 9N <small>(ไม่บังคับ)</small></label><input id="m_ref" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_ref_kwh"></small></div>
+        <div><label>ACB5N <small>(ไม่บังคับ)</small></label><input id="m_acb" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_acb_kwh"></small></div>
       </div>
       <div id="mtrCalc"></div>
     </div>
@@ -287,6 +287,7 @@ const AI_URL = SUPABASE_URL + "/functions/v1/read-meter";
 const SEASON_START = "2026-12-08";
 const TARGET_DAY = 70, TARGET_HR = 3, MAX_MW = 5;
 const MODE = "photo"; // "photo" = ถ่ายรูป SCADA · "meters" = กรอกมิเตอร์ 4 ตัว ทุก 1 ชม.
+const MTR_OPT = ["m_ref","m_acb"]; // ยังไม่ใช้งาน: ไม่กรอก = ใช้ค่าเดิม
 const MTR_MULT = 100; // F2: เลขหน้ามิเตอร์ × 100 = kWh
 const METERS = MODE==="meters", STEP_H = METERS?1:2, MTR = ["m_52g","m_idf","m_ref","m_acb"];
 const REASONS = ["ไฟฟ้าหลุดขนาน", "TG Trip / เครื่องหยุดฉุกเฉิน", "ไอน้ำไม่พอ / ลดโหลด", "อื่นๆ"];
@@ -568,10 +569,13 @@ let mtr=null;
 function evalMeters(){
   mtr=null; const box=$("mtrCalc"); if(!box) return;
   const raw=Object.fromEntries(MTR.map(k=>[k,decIn(k)]));
-  MTR.forEach(k=>{ const el=$(k+"_kwh"); if(el) el.textContent=Number.isFinite(raw[k])?`× ${MTR_MULT} = ${Math.round(raw[k]*MTR_MULT).toLocaleString()} kWh`:""; });
+  const t0=tsOf($("fDate").value,$("fTime").value), prev0=prevRow(t0);
+  MTR_OPT.forEach(k=>{ if($(k).value.trim()==="") raw[k]= prev0&&prev0[k]!=null ? +prev0[k] : 0; });
+  MTR.forEach(k=>{ const el=$(k+"_kwh"); if(!el) return; const blank=$(k).value.trim()==="";
+    el.textContent = MTR_OPT.includes(k)&&blank ? `ไม่กรอก = ใช้ค่าเดิม (${raw[k]})` : Number.isFinite(raw[k])?`× ${MTR_MULT} = ${Math.round(raw[k]*MTR_MULT).toLocaleString()} kWh`:""; });
   const v=Object.fromEntries(MTR.map(k=>[k,Number.isFinite(raw[k])?Math.round(raw[k]*MTR_MULT):NaN]));
   const show=(t,c)=>{ box.innerHTML=`<div class="calcBox alert ${c}">${t}</div>`; };
-  if(MTR.some(k=>!Number.isFinite(v[k]))){ $("reasonBox").style.display="none"; show("กรอกเลขให้ครบ 4 ช่อง แล้วเว็บจะคำนวณให้","info"); return checkSave(); }
+  if(MTR.some(k=>!Number.isFinite(v[k]))){ $("reasonBox").style.display="none"; show("กรอก 52G และ IDF 160T แล้วเว็บจะคำนวณให้ (Refine 9N / ACB5N ไม่กรอกได้)","info"); return checkSave(); }
   const net=v.m_52g-v.m_idf-v.m_ref-v.m_acb, t=tsOf($("fDate").value,$("fTime").value), prev=prevRow(t);
   const store=Object.fromEntries(MTR.map(k=>[k,raw[k]]));
   if(!prev){ mtr={...store,net,sale:0}; $("reasonBox").style.display="none"; show("✅ บันทึกได้ (รอบแรก ยังไม่มีค่าก่อนหน้าให้คำนวณ)","ok"); return checkSave(); }
