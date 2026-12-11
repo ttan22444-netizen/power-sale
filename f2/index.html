@@ -367,7 +367,7 @@ const CREWS = [
   {start:"23:00",s:23,e:32,codes:["กะC","กะCH"],  name:"กะดึก (23–08)"},
 ];
 const crewCode = p => String(p&&p.crew||"").replace(/^กะ/,"") || "-"; // "กะA" → "A"
-const shortName = n => "พี่"+String(n||"").replace(/^(นาย|น\.ส\.|นางสาว|นาง)\s*/,"").split(/\s+/)[0];
+const shortName = n => String(n||"").replace(/\s+/g," ").trim(); // ชื่อเต็มพร้อมคำนำหน้า
 function slotCrew(d,t){
   const h=+t.slice(0,2); let best=null;
   for(const [dd,rel] of [[addDays(d,-1),h+24],[d,h]]){
@@ -389,7 +389,7 @@ function setShiftSel(v){ const sel=$("fShift"); if(v&&![...sel.options].some(o=>
 function renderCrewAsk(){ const v=$("fShift").value, box=$("crewAsk"); if(!box) return;
   box.style.display=v?"none":"";
   box.innerHTML=`<div class="askQ">❓ รอบนี้เป็นกะอื่น (ไม่มีในตารางกะ) — <b>กะไหนเข้า?</b></div><div class="askBtns">`+
-    TEAMS.map((t,i)=>`<button type="button" data-team="${i}">กะ${esc(t.head)}<small>${t.people.map(p=>shortName(p.name).replace(/^พี่/,"")).join(", ")}</small></button>`).join("")+`</div>`;
+    TEAMS.map((t,i)=>`<button type="button" data-team="${i}">กะ${esc(t.head)}<small>${t.people.map(p=>shortName(p.name)).join(", ")}</small></button>`).join("")+`</div>`;
   box.querySelectorAll("[data-team]").forEach(b=>b.onclick=()=>{ $("fShift").value=TEAMS[+b.dataset.team].label; renderCrewAsk(); updateNeed(); checkSave(); });
 }
 $("reasonBtns").innerHTML = REASONS.map(r=>`<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join("");
@@ -854,7 +854,7 @@ async function makeReport(d,t){
   if(tm){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by,shift_start").eq("att_date",ss.date); att=(data||[]).filter(a=>tm.ids.includes(String(a.emp_id))); }
   else for(const s0 of ss.starts){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by").eq("att_date",ss.date).eq("shift_start",s0); if(data&&data.length){ att=data; break; } }
   txt(`เช็คชื่อ ${crew?"กะ"+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):"กะนี้"}`,AX+26,GY+48,32,MUT,"600","left",AW-52);
-  const sched=crew?crew.people:[], col={"มา":GOOD,"สาย":IMP,"ลา":"#15803d","ขาด":BAD};
+  const sched=crew?crew.people:[], col={"มา":GOOD,"สาย":IMP,"ลา":"#2563eb","ขาด":BAD};
   const list=sched.map(p=>{ const a=att.find(x=>String(x.emp_id)===String(p.id)); return {name:shortName(p.name).replace(/^พี่/,""),status:a?a.status:null}; });
   att.filter(a=>!sched.some(p=>String(p.id)===String(a.emp_id))).forEach(a=>list.push({name:shortName(a.emp_name).replace(/^พี่/,""),status:a.status,extra:true}));
   const pres=x=>x.status==="มา"||x.status==="สาย", nSched=sched.length, nPres=list.filter(x=>!x.extra&&pres(x)).length+list.filter(x=>x.extra&&pres(x)).length;
@@ -862,12 +862,12 @@ async function makeReport(d,t){
   let head, hcol;
   if(!att.length){ head="⏳ ยังไม่ได้เช็คชื่อ"; hcol=BAD; }
   else if(!missing.length||nPres>=nSched){ head=`✅ ครบ ${nPres}/${nSched} คน`; hcol=GOOD; }
-  else { head=`❌ ไม่ครบ ${nPres}/${nSched} · ขาด ${missing.map(x=>x.name).join(", ")}`; hcol=BAD; }
+  else { head=`❌ ไม่ครบ ${nPres}/${nSched} · ${missing.length===1?"ขาด "+missing[0].name:"ขาด "+missing.length+" คน"}`; hcol=BAD; }
   box(AX+20,GY+68,AW-40,64,hcol==="#14864a"||hcol===GOOD?"#e8f6ee":"#fdecea",12);
   txt(head,AX+40,GY+112,34,hcol,"700","left",AW-80);
   const rowsA=list.slice(0,5);
   rowsA.forEach((x,i)=>{ const y=GY+180+i*40;
-    txt((x.extra?"+ ":"")+x.name+(x.extra?" (แทน)":""),AX+40,y,30,INK,"600","left",400);
+    txt((x.extra?"+ ":"")+x.name+(x.extra?" (แทน)":""),AX+40,y,28,INK,"600","left",480);
     txt(x.status||"ยังไม่เช็ค",AX+AW-40,y,30,x.status?(col[x.status]||INK):MUT,"700","right"); });
   if(list.length>5) txt(`+ อีก ${list.length-5} คน`,AX+40,GY+180+5*40,26,MUT,"600");
   if(att.length&&att[0].checked_by) txt(`ผู้เช็ค: ${att[0].checked_by}`,AX+AW-40,GY+GH-16,22,MUT,"400","right");
