@@ -22,6 +22,7 @@ F2 = [  # (หา, แทน, จำนวนที่ต้องเจอ)
     ('ขายไฟF3_', 'ขายไฟF2_', 1),
     ('เป้า 70 MWh/วัน (3 MWh/ชม.)', 'เป้า 78.24 MWh/วัน (3.26 MWh/ชม.)', 1),
     ('const TARGET_DAY = 70, TARGET_HR = 3,', 'const TARGET_DAY = 78.24, TARGET_HR = 3.26,', 1),
+    ('const MODE = "photo";', 'const MODE = "meters";', 1),
     ('const TABLE = "power_sale", ATT = "attendance",', 'const TABLE = "power_sale_f2", ATT = "attendance_f2",', 1),
     ('const path=`${row.rec_date}/', 'const path=`f2/${row.rec_date}/', 1),
     ('tinyurl.com/kppp-powersale', 'ttan22444-netizen.github.io/power-sale/f2/', None),

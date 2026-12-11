@@ -97,6 +97,8 @@
   .person input{flex:1 1 160px;padding:8px}
   .chip{display:inline-block;background:#eef1f4;border-radius:12px;padding:2px 8px;font-size:12px;margin:2px}
   .reasons button{margin:0 6px 6px 0}.reasons button.on{background:var(--warn);color:#fff}
+  .mtrGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .mtrGrid label{font-size:17px;font-weight:700} .mtrGrid input{font-size:24px;padding:12px;font-weight:700}
+  .calcBox{margin-top:12px;border-radius:12px;padding:12px 14px;font-size:18px;line-height:1.6;white-space:pre-line}
   #reportBox img{width:100%;border-radius:8px;border:1px solid var(--line)}
 </style>
 </head>
@@ -127,11 +129,22 @@
     <div id="crewAsk" style="display:none"></div>
     <div id="slotEdit" style="display:none" class="grid">
       <div><label>วันที่</label><input type="date" id="fDate"></div>
-      <div><label>รอบเวลา (ทุก 2 ชม.)</label><select id="fTime"></select></div>
+      <div><label id="fTimeLbl">รอบเวลา (ทุก 2 ชม.)</label><select id="fTime"></select></div>
       <div><label>กะ / ชุดที่เข้า (ถ้าสลับกะ เลือกชุดที่เข้าจริง)</label><select id="fShift">
         <option>กะดึก (23–08)</option><option>กะเช้า (07–16)</option><option>กะบ่าย (15–24)</option>
       </select></div>
     </div>
+    <div id="mtrBox" style="display:none">
+      <div class="step"><span class="no">2</span> กรอกเลขหน้ามิเตอร์ (kWh)</div>
+      <div class="mtrGrid">
+        <div><label>⚡ 52G (ผลิต)</label><input id="m_52g" inputmode="numeric" placeholder="เลขมิเตอร์"></div>
+        <div><label>IDF 160T (โหลด)</label><input id="m_idf" inputmode="numeric" placeholder="เลขมิเตอร์"></div>
+        <div><label>Refine 9N (โหลด)</label><input id="m_ref" inputmode="numeric" placeholder="เลขมิเตอร์"></div>
+        <div><label>ACB5N (โหลด)</label><input id="m_acb" inputmode="numeric" placeholder="เลขมิเตอร์"></div>
+      </div>
+      <div id="mtrCalc"></div>
+    </div>
+    <div id="photoSteps">
     <div class="step"><span class="no">2</span> ถ่ายรูปจอ SCADA</div>
     <button class="pri big xl" id="btnCam">📷 ถ่ายรูป</button>
     <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
@@ -151,12 +164,13 @@
     <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button> <button id="btnRetryAI">🔄 ให้ AI อ่านอีกครั้ง</button></div>
     <label id="confirmRow" style="display:none" class="confirm">
       <input type="checkbox" id="fConfirm"> ดูรูปแล้ว ตัวเลขตรงกับแถว <b id="confirmRowTime"></b></label>
+    </div>
     <div id="reasonBox" style="display:none;margin-top:10px">
-      <label>⚠️ มีไฟรับเข้า — เลือกเหตุผล</label>
+      <label id="reasonLbl">⚠️ มีไฟรับเข้า — เลือกเหตุผล</label>
       <div class="reasons" id="reasonBtns"></div>
       <input id="reasonText" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)">
     </div>
-    <div class="step"><span class="no">4</span> บันทึก</div>
+    <div class="step"><span class="no" id="saveNo">4</span> บันทึก</div>
     <button class="pri big xl" id="btnSave" disabled>💾 บันทึก</button>
     <div class="row"><button id="btnCancel" style="display:none">ยกเลิกแก้ไข</button></div>
     <div class="msg" id="msg"></div>
@@ -179,7 +193,7 @@
     </div>
     <div class="kpis" id="dayKpi"></div>
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>เวลา</th><th class="num">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
+      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
       <tbody id="tbody"><tr><td colspan="8">กำลังโหลด…</td></tr></tbody>
     </table></div>
   </div>
@@ -260,6 +274,8 @@ const TABLE = "power_sale", ATT = "attendance", BUCKET = "power-sale";
 const AI_URL = SUPABASE_URL + "/functions/v1/read-meter";
 const SEASON_START = "2026-12-08";
 const TARGET_DAY = 70, TARGET_HR = 3, MAX_MW = 5;
+const MODE = "photo"; // "photo" = ถ่ายรูป SCADA · "meters" = กรอกมิเตอร์ 4 ตัว ทุก 1 ชม.
+const METERS = MODE==="meters", STEP_H = METERS?1:2, MTR = ["m_52g","m_idf","m_ref","m_acb"];
 const REASONS = ["ไฟฟ้าหลุดขนาน", "TG Trip / เครื่องหยุดฉุกเฉิน", "ไอน้ำไม่พอ / ลดโหลด", "อื่นๆ"];
 const ROSTER = /*ROSTER*/null;
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -308,6 +324,7 @@ async function loadAll(){
     if (prev){
       r.mwh=(r.meter_kwh-prev.meter_kwh)/1000; r.hrs=(ts(r)-ts(prev))/3.6e6; r.mw=r.hrs>0?r.mwh/r.hrs:null;
       r.imp = (r.kwh_import!=null && prev.kwh_import!=null) ? (r.kwh_import-prev.kwh_import)/1000 : null;
+      if(METERS){ r.imp = r.mwh<0 ? -r.mwh : 0; if(r.mwh<0){ r.mwh=0; r.mw=0; } }
     } else { r.mwh=r.hrs=r.mw=r.imp=null; }
     prev=r;
   }
@@ -319,7 +336,7 @@ function totalsBy(keyFn){
 }
 
 // ---------- บันทึก: ฟอร์ม ----------
-const SLOTS = Array.from({length:12},(_,i)=>String(i*2).padStart(2,"0")+":00");
+const SLOTS = Array.from({length:24/STEP_H},(_,i)=>String(i*STEP_H).padStart(2,"0")+":00");
 $("fTime").innerHTML = SLOTS.map(s=>`<option>${s}</option>`).join("");
 // กะที่รับผิดชอบรอบเวลา: ดูจากตารางกะจริง ถ้ามี 2 กะคาบกัน (เช่น 08:00, 16:00, 00:00) ให้เป็น "กะที่เข้าทีหลัง"
 const CREWS = [
@@ -374,10 +391,11 @@ const numIn=id=>parseInt(String($(id).value).replace(/[^0-9]/g,""),10);
 function resetForm(){
   editingId=null; editRow=null; photo=null; ai=null; reason=null;
   $("fDate").value=today();
-  const h=new Date().getHours(); $("fTime").value=SLOTS[Math.floor(h/2)];
+  const h=new Date().getHours(); $("fTime").value=SLOTS[Math.floor(h/STEP_H)];
   setShiftSel(shiftOf($("fTime").value));
   setManual(false); $("confirmRow").style.display="none"; $("fConfirm").checked=false; $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
   $("reasonText").value=""; setReason(null); $("reasonBox").style.display="none";
+  if(METERS){ MTR.forEach(id=>$(id).value=""); evalMeters(); }
   $("formTitle").textContent="บันทึกค่ามิเตอร์"; $("formCard").classList.remove("editing");
   $("btnCancel").style.display="none"; updateNeed(); checkSave();
 }
@@ -387,7 +405,7 @@ $("btnSlotEdit").onclick=()=>{ const e=$("slotEdit"), on=e.style.display==="none
 $("fShift").onchange=()=>{ renderCrewAsk(); updateNeed(); checkSave(); };
 const showReportBig=()=>{ if(lastReport){ $("viewerImg").src=lastReport.url; $("viewer").style.display="flex"; } };
 $("fTime").onchange=$("fDate").onchange=()=>{ setShiftSel(shiftOf($("fTime").value)); slotChanged(); };
-function slotChanged(){ updateNeed(); if(photo && ai?.raw) evaluate(ai.raw); }
+function slotChanged(){ updateNeed(); if(METERS) evalMeters(); else if(photo && ai?.raw) evaluate(ai.raw); }
 function setReason(r){ reason=r; document.querySelectorAll("#reasonBtns button").forEach(b=>b.classList.toggle("on",b.dataset.r===r)); checkSave(); }
 $("reasonBtns").onclick=e=>{ const b=e.target.closest("button"); if(b) setReason(reason===b.dataset.r?null:b.dataset.r); };
 $("reasonText").oninput=checkSave; $("fConfirm").onchange=checkSave;
@@ -525,6 +543,35 @@ function evaluate(out){
   ai={minus,plus,raw:out}; if(manual) setManual(false), $("manualRow").style.display="none"; $("fMinus").value=minus.toLocaleString(); $("fPlus").value=plus.toLocaleString();
   aiMsg(note,"ok"); checkSave();
 }
+// ---------- โหมดกรอกมิเตอร์ (F2): ขายไฟ = 52G − (IDF 160T + Refine 9N + ACB5N) ----------
+let mtr=null;
+function evalMeters(){
+  mtr=null; const box=$("mtrCalc"); if(!box) return;
+  const v=Object.fromEntries(MTR.map(k=>[k,numIn(k)]));
+  const show=(t,c)=>{ box.innerHTML=`<div class="calcBox alert ${c}">${t}</div>`; };
+  if(MTR.some(k=>!Number.isFinite(v[k]))){ $("reasonBox").style.display="none"; show("กรอกเลขให้ครบ 4 ช่อง แล้วเว็บจะคำนวณให้","info"); return checkSave(); }
+  const net=v.m_52g-v.m_idf-v.m_ref-v.m_acb, t=tsOf($("fDate").value,$("fTime").value), prev=prevRow(t);
+  if(!prev){ mtr={...v,net,sale:0}; $("reasonBox").style.display="none"; show("✅ บันทึกได้ (รอบแรก ยังไม่มีค่าก่อนหน้าให้คำนวณ)","ok"); return checkSave(); }
+  const nm={m_52g:"52G",m_idf:"IDF 160T",m_ref:"Refine 9N",m_acb:"ACB5N"}, h=(t-ts(prev))/3.6e6;
+  if(MTR.some(k=>prev[k]==null)){ show(`⚠️ รอบก่อนหน้า (${prev.rec_time}) ไม่มีเลขมิเตอร์ครบ 4 ตัว — คำนวณจากยอดสุทธิแทน`,"info"); }
+  const d=Object.fromEntries(MTR.map(k=>[k,prev[k]!=null?v[k]-prev[k]:null]));
+  const down=MTR.filter(k=>d[k]!=null&&d[k]<0);
+  if(down.length){ $("reasonBox").style.display="none"; show(`❌ ${down.map(k=>nm[k]).join(", ")} น้อยกว่ารอบก่อน (${prev.rec_time}) — เลขมิเตอร์ต้องเพิ่มขึ้นเสมอ ตรวจตัวเลขอีกครั้ง`,"bad"); return checkSave(); }
+  const sale=net-prev.meter_kwh, mw=h>0?sale/1000/h:0;
+  mtr={...v,net,sale};
+  const line=k=>d[k]!=null?`${nm[k]} ${d[k].toLocaleString()} kWh`:"";
+  let t1=`ช่วง ${prev.rec_time} → ${$("fTime").value} (${f(h,1)} ชม.)\n${line("m_52g")}\nโหลด: ${[line("m_idf"),line("m_ref"),line("m_acb")].filter(Boolean).join(" · ")}\n`;
+  t1+= sale>=0 ? `<b>ขายไฟ ${f(sale/1000,3)} MWh · เฉลี่ย ${f(mw,2)} MW</b> (เป้า ${TARGET_HR} MW)` : `<b>⚠️ ติดลบ ${f(-sale/1000,3)} MWh = ดึงไฟเข้า</b> — เลือกเหตุผลด้านล่าง`;
+  if(mw>MAX_MW*1.5) t1+=`\n⚠️ เกิน ${MAX_MW*1.5} MW ผิดปกติ — ตรวจตัวเลขอีกครั้ง`;
+  $("reasonBox").style.display = sale<0 ? "" : "none";
+  show(t1, sale<0||mw>MAX_MW*1.5 ? "bad" : (mw>=TARGET_HR?"ok":"info")); checkSave();
+}
+if(METERS){
+  MTR.forEach(k=>$(k).addEventListener("input",evalMeters));
+  $("mtrBox").style.display=""; $("photoSteps").style.display="none";
+  $("fTimeLbl").textContent="รอบเวลา (ทุก 1 ชม.)"; $("reasonLbl").textContent="⚠️ ขายติดลบ (ดึงไฟเข้า) — เลือกเหตุผล";
+  $("impCard").style.display="none"; $("saveNo").textContent="3"; $("thMeter").textContent="สุทธิ (MWh)";
+}
 function reasonText(){ const t=$("reasonText").value.trim(); return reason ? (reason==="อื่นๆ"? t : reason+(t?" — "+t:"")) : ""; }
 function checkSave(){
   const needR=$("reasonBox").style.display!=="none";
@@ -532,6 +579,7 @@ function checkSave(){
   const editOnlyReason = editingId && !photo;
   const okConfirm = !(ai&&ai.minus!=null&&photo) || $("fConfirm").checked;
   const okCrew=!!$("fShift").value;
+  if(METERS){ $("btnSave").disabled = !okCrew || !mtr || !okReason; return; }
   $("btnSave").disabled = !okCrew || !( (ai&&ai.minus!=null&&photo) || editOnlyReason ) || !okReason || !okConfirm;
 }
 
@@ -540,7 +588,9 @@ $("btnSave").onclick=async()=>{
   try{
     const row={rec_date:$("fDate").value,rec_time:$("fTime").value,shift:$("fShift").value,updated_at:new Date().toISOString()};
     if($("reasonBox").style.display!=="none") row.import_reason=reasonText(); else if(photo) row.import_reason=null;
-    if(photo){
+    if(METERS){ if(!mtr) throw new Error("กรอกมิเตอร์ให้ครบ 4 ตัว");
+      MTR.forEach(k=>row[k]=mtr[k]); row.meter_kwh=mtr.net; row.kwh_import=null; row.import_reason=mtr.sale<0?reasonText():null; row.ai_read={source:"manual"};
+    } else if(photo){
       const path=`${row.rec_date}/${row.rec_time.replace(":","")}-${Date.now()}.jpg`;
       const {error}=await sb.storage.from(BUCKET).upload(path,photo.blob,{contentType:"image/jpeg"});
       if(error) throw error;
@@ -569,7 +619,7 @@ function renderDay(){
     <div class="kpi"><small>เป้าทั้งวัน</small><b>${TARGET_DAY} MWh</b><small>${f(pct,0)}%</small></div>
     <div class="kpi"><small>${isToday?'ควรได้ถึงตอนนี้':'เป้า'}</small><b class="${tot>=shouldBe?'good':'low'}">${f(shouldBe,1)} MWh</b></div>
     <div class="kpi imp"><small>รับเข้าวันนี้</small><b class="${imp>0?'imp':''}">${f(imp,3)} MWh</b></div>
-    <div class="kpi"><small>จำนวนบันทึก</small><b>${list.length}/12</b></div>`;
+    <div class="kpi"><small>จำนวนบันทึก</small><b>${list.length}/${24/STEP_H}</b></div>`;
   $("tbody").innerHTML = list.length ? list.map(r=>{
     const tgt=r.hrs?r.hrs*TARGET_HR:null, cls=r.mwh==null?'':(r.mwh>=tgt?'good':'low');
     return `<tr><td>${r.rec_date!==d?"24:00":esc(r.rec_time)}</td><td class="num">${f(r.meter_mwh,3)}</td>
@@ -590,7 +640,8 @@ $("tbody").onclick=async e=>{
   if(r.imp>0){ $("reasonBox").style.display=""; const known=REASONS.find(x=>(r.import_reason||"").startsWith(x));
     if(known && known!=="อื่นๆ"){ setReason(known); $("reasonText").value=(r.import_reason||"").slice(known.length).replace(/^ — /,""); }
     else if(r.import_reason){ setReason("อื่นๆ"); $("reasonText").value=r.import_reason; } }
-  aiMsg("แก้ไขรายการเดิม: แก้เหตุผลได้เลย · ถ้าจะแก้ตัวเลขต้องถ่ายรูปใหม่","info");
+  if(METERS){ MTR.forEach(k=>$(k).value=r[k]!=null?(+r[k]).toLocaleString():""); evalMeters(); }
+  else aiMsg("แก้ไขรายการเดิม: แก้เหตุผลได้เลย · ถ้าจะแก้ตัวเลขต้องถ่ายรูปใหม่","info");
   $("formTitle").textContent=`แก้ไข ${dmy(r.rec_date)} ${r.rec_time}`; $("formCard").classList.add("editing");
   $("btnCancel").style.display=""; checkSave(); window.scrollTo({top:$("formCard").offsetTop-10,behavior:"smooth"});
 };
@@ -736,7 +787,7 @@ async function makeReport(d,t){
   const dayV=(byDay[dk]||{}).mwh||0, monV=(byMon[dk.slice(0,7)]||{}).mwh||0;
   let monDays=0; for(let x=SEASON_START;x<=dk;x=addDays(x,1)) if(x.startsWith(dk.slice(0,7))) monDays++;
   const seaV=rows.filter(x=>inSeason(x)&&dayOf(x)<=dk&&ts(x)<=ts(r)).reduce((s,x)=>s+x.mwh,0);
-  const tgt=r.hrs?r.hrs*TARGET_HR:2*TARGET_HR, ok=r.mwh!=null&&r.mwh>=tgt-0.005, imp=Math.max(0,r.imp||0);
+  const tgt=r.hrs?r.hrs*TARGET_HR:STEP_H*TARGET_HR, ok=r.mwh!=null&&r.mwh>=tgt-0.005, imp=Math.max(0,r.imp||0);
   // 4 ช่องใหญ่
   const TY=130, TH=340, TW=365, tx=i=>40+i*(TW+20);
   const tile=(i,label,val,unit,col)=>{ box(tx(i),TY,TW,TH,"#fff"); txt(label,tx(i)+28,TY+58,36,MUT,"600","left",TW-56);

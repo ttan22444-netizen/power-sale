@@ -15,3 +15,7 @@ create policy "att2_insert" on public.attendance_f2 for insert to anon with chec
 create policy "att2_update" on public.attendance_f2 for update to anon using (true) with check (true);
 
 -- รูป F2 เก็บใน bucket เดิม power-sale โฟลเดอร์ f2/ (ใช้สิทธิ์เดิม)
+
+-- (11 ธ.ค. 2026) F2 กรอกมิเตอร์ 4 ตัว ทุก 1 ชม. — meter_kwh = 52G − IDF − Refine − ACB5N (สุทธิสะสม)
+alter table public.power_sale_f2 add column if not exists m_52g numeric, add column if not exists m_idf numeric,
+  add column if not exists m_ref numeric, add column if not exists m_acb numeric;
