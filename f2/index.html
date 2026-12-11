@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ขายไฟ F2 (MWh)</title>
+<script>
+// เปิดจาก LINE → เด้งไปเบราว์เซอร์ของเครื่อง (ใน LINE บันทึก/แชร์รูปไม่ได้)
+(function(){
+  var ua=navigator.userAgent||"", inLine=/\bLine\//i.test(ua), inApp=inLine||/FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(ua);
+  if(!inApp) return;
+  var u=new URL(location.href);
+  if(inLine && !u.searchParams.has("openExternalBrowser")){ u.searchParams.set("openExternalBrowser","1"); location.replace(u.toString()); return; }
+  if(!inLine && /Android/i.test(ua) && !u.searchParams.has("intent")){ // สำรองสำหรับ Android: สั่งเปิดด้วย Chrome
+    u.searchParams.set("intent","1");
+    location.href="intent://"+u.host+u.pathname+u.search+"#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(u.toString())+";end"; }
+  window.__inApp=true;
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--bg:#f4f6f8;--card:#fff;--ink:#1d2430;--mut:#6b7684;--pri:#15803d;--ok:#14864a;--bad:#c0392b;--warn:#b7791f;--line:#e2e6ea}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+  header{background:#0f3d26;color:#fff;padding:12px 16px 0}
+  header h1{margin:0;font-size:19px} header small{opacity:.8}
+  nav{display:flex;gap:4px;margin-top:10px;overflow-x:auto}
+  nav button{background:transparent;color:#cdeed8;border-radius:8px 8px 0 0;padding:10px 14px;white-space:nowrap}
+  nav button.on{background:var(--bg);color:var(--ink);font-weight:600}
+  main{max-width:960px;margin:0 auto;padding:12px}
+  .tab{display:none}.tab.on{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 10px;font-size:17px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+  input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:16px;background:#fff;font-family:inherit}
+  input[readonly]{background:#f1f4f7;font-weight:600}
+  button{padding:10px 14px;border:0;border-radius:8px;font-size:15px;cursor:pointer;background:var(--line);color:var(--ink);font-family:inherit}
+  button.pri{background:var(--pri);color:#fff} button.big{font-size:18px;padding:14px 18px;width:100%}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .msg{margin-top:8px;font-size:14px;white-space:pre-line}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+  .alert{border-radius:10px;padding:12px;margin-top:10px;font-size:15px;white-space:pre-line}
+  .alert.bad{background:#fdecea;color:#8a1f15;border:1px solid #f3b8b1}
+  .alert.ok{background:#e8f6ee;color:#0f5c33;border:1px solid #a9dcbe}
+  .alert.info{background:#eaf6ee;color:#14532d;border:1px solid #a9dcbe}
+  #impBox td,#impBox th{white-space:nowrap;padding:6px 8px} #impBox select{max-width:150px}
+  #camView{display:none;position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;background:#000;z-index:9999;overflow:hidden}
+  #camVideo{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000}
+  #camHint{position:absolute;top:12px;left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000}
+  #camBar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px calc(22px + env(safe-area-inset-bottom));background:rgba(0,0,0,.6);z-index:2}
+  #camBar button{background:#333;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px}
+  #camBar #camShot{width:auto;height:auto;flex:1;max-width:220px;border-radius:40px;background:#fff;color:#000;border:5px solid #15803d;padding:16px 10px;font-size:22px;font-weight:700}
+  #camHint{z-index:2}
+  .easy label{font-size:16px;color:var(--ink)} .easy input,.easy select{font-size:20px;padding:12px}
+  .step{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;margin:18px 0 8px}
+  .step .no{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--pri);color:#fff;font-size:18px}
+  .slotBig{display:flex;justify-content:space-between;align-items:center;background:#eaf6ee;border-radius:12px;padding:14px 16px}
+  .slotBig b{font-size:26px} .mut2{font-size:18px;color:#14532d;margin-top:2px} .slotBig button{font-size:16px}
+  #slotEdit{margin-top:10px}
+  button.xl{font-size:24px;padding:20px;border-radius:14px}
+  .hint{font-size:17px;color:var(--mut);margin-top:8px;text-align:center}
+  details.more{margin-top:10px;font-size:16px} details.more summary{color:var(--pri);cursor:pointer;padding:6px 0}
+  .confirm{display:block;margin-top:12px;font-size:19px!important;color:var(--ink)!important;background:#fff8e1;border-radius:10px;padding:14px}
+  .confirm input{width:auto;margin-right:10px;transform:scale(1.8)}
+  #crewAsk{margin-top:10px;background:#fff4d6;border:2px solid #b7791f;border-radius:12px;padding:12px}
+  .askQ{font-size:18px;color:#6b4500;margin-bottom:8px} .askBtns{display:grid;gap:8px}
+  .askBtns button{font-size:20px;padding:14px;text-align:left;background:#fff;border:1px solid #e0c58a}
+  .askBtns small{display:block;font-size:14px;color:var(--mut);margin-top:2px}
+  .imgBtns{display:flex;gap:8px;margin-top:8px} .imgBtns button{flex:1;padding:12px;font-size:15px}
+  .dropZone{margin-top:8px;min-height:56px;border:2px dashed var(--line);border-radius:10px;padding:12px;color:var(--mut);font-size:14px;text-align:center;outline:none;overflow:hidden;caret-color:transparent}
+  .dropZone:empty:before{content:attr(data-ph)} .dropZone.over,.dropZone:focus{border-color:var(--pri);background:rgba(37,99,235,.06)}
+  .dropZone img{display:none}
+  .photo img{max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line);margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--mut);font-weight:600;font-size:13px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  td img{width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+  .kpi{background:#eaf6ee;border-radius:10px;padding:10px 12px}
+  .kpi.imp{background:#fff4e5}
+  .kpi small{color:var(--mut)}.kpi b{display:block;font-size:20px}
+  .bar{height:8px;background:#e3e8ee;border-radius:5px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--ok)} .bar i.low{background:var(--bad)}
+  .good{color:var(--ok)}.low{color:var(--bad)}.imp{color:var(--warn)}
+  .editing{background:#fff8e1}
+  #viewer{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:9;flex-direction:column;gap:10px}
+  #viewer img{max-width:95vw;max-height:85vh}
+  .person{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .person .nm{flex:1 1 220px} .person .nm small{color:var(--mut);display:block}
+  .st button{padding:8px 12px;font-size:14px}
+  .st button.on[data-s="มา"]{background:var(--ok);color:#fff}
+  .st button.on[data-s="สาย"]{background:var(--warn);color:#fff}
+  .st button.on[data-s="ลา"]{background:var(--pri);color:#fff}
+  .st button.on[data-s="ขาด"]{background:var(--bad);color:#fff}
+  .person input{flex:1 1 160px;padding:8px}
+  .chip{display:inline-block;background:#eef1f4;border-radius:12px;padding:2px 8px;font-size:12px;margin:2px}
+  .reasons button{margin:0 6px 6px 0}.reasons button.on{background:var(--warn);color:#fff}
+  #reportBox img{width:100%;border-radius:8px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ ขายไฟ โรงงาน 2 (MWh)</h1>
+  <small>ฤดูหีบ 26/27 · เป้า 78.24 MWh/วัน (3.26 MWh/ชม.) · ไม่ต้องล็อกอิน</small>
+  <nav>
+    <button data-tab="log" class="on">📝 บันทึก</button>
+    <button data-tab="list">📋 รายการ</button>
+    <button data-tab="sum">📊 สะสม</button>
+    <button data-tab="att">✅ เช็คชื่อ</button>
+  </nav>
+</header>
+<main>
+<!-- ===== บันทึก ===== -->
+<div id="inAppWarn" style="display:none;background:#fff4d6;border:2px solid #b7791f;color:#6b4500;border-radius:12px;padding:14px;margin:0 0 12px;font-size:16px;line-height:1.5">
+  ⚠️ <b>กำลังเปิดในแอป LINE</b> — บันทึกรูป Report ไม่ได้<br>กดปุ่ม <b>⋮ / ⋯</b> มุมขวาบน แล้วเลือก <b>"เปิดในเบราว์เซอร์"</b>
+  <div style="margin-top:8px"><button id="btnOpenExt" class="pri">🌐 เปิดในเบราว์เซอร์</button> <button id="btnCopyLink">📋 คัดลอกลิงก์</button></div>
+</div>
+<section class="tab on" id="tab-log">
+  <div id="attSlotLog"></div>
+  <div class="card easy" id="formCard">
+    <h2 id="formTitle">บันทึกค่ามิเตอร์</h2>
+    <div class="step"><span class="no">1</span> รอบที่บันทึก</div>
+    <div class="slotBig"><div><b id="slotBigTime">-</b><div id="slotBigShift" class="mut2">-</div></div>
+      <button id="btnSlotEdit" type="button">✏️ เปลี่ยน</button></div>
+    <div id="crewAsk" style="display:none"></div>
+    <div id="slotEdit" style="display:none" class="grid">
+      <div><label>วันที่</label><input type="date" id="fDate"></div>
+      <div><label>รอบเวลา (ทุก 2 ชม.)</label><select id="fTime"></select></div>
+      <div><label>กะ / ชุดที่เข้า (ถ้าสลับกะ เลือกชุดที่เข้าจริง)</label><select id="fShift">
+        <option>กะดึก (23–08)</option><option>กะเช้า (07–16)</option><option>กะบ่าย (15–24)</option>
+      </select></div>
+    </div>
+    <div class="step"><span class="no">2</span> ถ่ายรูปจอ SCADA</div>
+    <button class="pri big xl" id="btnCam">📷 ถ่ายรูป</button>
+    <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fFile" accept="image/*" hidden>
+    <div class="hint">ถ่ายหน้า <b>Measuring Data Log</b> ให้เห็นแถว <b id="needRow">-</b></div>
+    <details class="more"><summary>มีรูปอยู่แล้ว? แนบไฟล์ / วางรูป</summary>
+      <div class="row imgBtns"><button id="btnFile">🖼️ แนบไฟล์รูป</button><button id="btnPaste">📋 วางรูป</button></div>
+      <div class="dropZone" id="dropZone" contenteditable="true" inputmode="none" spellcheck="false" data-ph="📥 วางรูปตรงนี้ — กดค้างแล้วเลือก &quot;วาง&quot; · Ctrl+V · หรือลากไฟล์รูปมาวาง"></div>
+    </details>
+    <div class="photo" id="photoBox"></div>
+    <div id="aiBox"></div>
+    <div class="step"><span class="no">3</span> ตรวจตัวเลข</div>
+    <div class="grid">
+      <div><label>kWH- (ขายออก) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fMinus" placeholder="พิมพ์ตัวเลขตามรูป" inputmode="numeric"></div>
+      <div><label>kWH+ (รับเข้า) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fPlus" placeholder="พิมพ์ตัวเลขตามรูป" inputmode="numeric"></div>
+    </div>
+    <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button> <button id="btnRetryAI">🔄 ให้ AI อ่านอีกครั้ง</button></div>
+    <label id="confirmRow" style="display:none" class="confirm">
+      <input type="checkbox" id="fConfirm"> ดูรูปแล้ว ตัวเลขตรงกับแถว <b id="confirmRowTime"></b></label>
+    <div id="reasonBox" style="display:none;margin-top:10px">
+      <label>⚠️ มีไฟรับเข้า — เลือกเหตุผล</label>
+      <div class="reasons" id="reasonBtns"></div>
+      <input id="reasonText" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)">
+    </div>
+    <div class="step"><span class="no">4</span> บันทึก</div>
+    <button class="pri big xl" id="btnSave" disabled>💾 บันทึก</button>
+    <div class="row"><button id="btnCancel" style="display:none">ยกเลิกแก้ไข</button></div>
+    <div class="msg" id="msg"></div>
+  </div>
+  <div class="card" id="reportCard" style="display:none">
+    <h2>📄 Report รอบนี้</h2>
+    <div id="reportBox"></div>
+    <div class="row"><button class="pri" id="btnDl">📥 บันทึกรูปลงเครื่อง</button><button id="btnShare">📤 แชร์ (LINE ฯลฯ)</button></div>
+  </div>
+</section>
+
+<!-- ===== รายการ / Report / นำเข้า ===== -->
+<section class="tab" id="tab-list">
+  <button class="pri big" id="btnLatest" style="margin-bottom:12px">📥 ดาวน์โหลด Report ล่าสุด</button>
+  <div class="card">
+    <h2>รายการวันที่เลือก</h2>
+    <div class="row" style="margin-top:0;margin-bottom:10px">
+      <input type="date" id="vDate" style="max-width:180px">
+      <button id="btnRefresh">🔄 รีเฟรช</button>
+    </div>
+    <div class="kpis" id="dayKpi"></div>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>เวลา</th><th class="num">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="8">กำลังโหลด…</td></tr></tbody>
+    </table></div>
+  </div>
+  <div class="card" id="impCard">
+    <h2>📂 นำเข้าไฟล์จาก SCADA</h2>
+    <div class="msg" style="color:var(--mut)">52A Daily Report (.xlsx) หรือ Measuring Data Log (.csv) · เลือกได้หลายไฟล์ · ใช้เฉพาะเวลา :00 ทุก 2 ชม. · รอบที่บันทึกไว้แล้วจะข้าม</div>
+    <div class="row"><button class="pri" id="btnImp">📂 เลือกไฟล์ .xlsx / .csv</button><input type="file" id="fImp" accept=".xlsx,.xls,.csv" multiple hidden></div>
+    <div id="impBox"></div>
+  </div>
+</section>
+
+<!-- ===== สะสม ===== -->
+<section class="tab" id="tab-sum">
+  <div class="card">
+    <h2>สะสมฤดูหีบ 26/27 <small style="font-weight:400;color:var(--mut)">(เริ่ม 8 ธ.ค. 2026)</small></h2>
+    <div class="kpis" id="seasonKpi"></div>
+  </div>
+  <div class="card">
+    <h2>สะสมรายเดือน</h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>เดือน</th><th class="num">วัน</th><th class="num">ขาย (MWh)</th><th class="num">เป้า</th><th class="num">%</th><th class="num">MWh/วัน</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th></tr></thead>
+      <tbody id="monthBody"></tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <h2>รายวัน <select id="sumMonth" style="width:auto;display:inline-block;margin-left:8px"></select></h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>วันที่</th><th class="num">ขาย (MWh)</th><th class="num">%</th><th style="width:30%"></th><th class="num">สะสมเดือน</th><th class="num">รับเข้า (MWh)</th></tr></thead>
+      <tbody id="dayBody"></tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <h2>ไฟรับเข้า (kWH+) — รายการพร้อมเหตุผล</h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>วันที่</th><th>รอบ</th><th class="num">รับเข้า (MWh)</th><th>เหตุผล</th></tr></thead>
+      <tbody id="impBody"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ===== เช็คชื่อ ===== -->
+<section class="tab" id="tab-att">
+  <div id="attSlotAtt"></div>
+  <div class="card">
+    <h2>สรุปเช็คชื่อเดือนนี้</h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>ชื่อ</th><th class="num">มา</th><th class="num">สาย</th><th class="num">ลา</th><th class="num">ขาด</th></tr></thead>
+      <tbody id="aSum"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<div class="card" id="attCard">
+  <h2 id="attTitle">✅ เช็คชื่อเริ่มกะ (ตามตารางกะ F2)</h2>
+  <div class="grid">
+    <div><label>วันที่</label><input type="date" id="aDate"></div>
+    <div><label>รอบเริ่มกะ</label><select id="aShift"></select></div>
+    <div><label>ผู้เช็คชื่อ (หัวหน้ากะ)</label><select id="aBy"></select></div>
+  </div>
+  <div id="aList" style="margin-top:8px"></div>
+  <div class="row">
+    <select id="aAdd" style="max-width:320px"></select>
+    <button id="aAddBtn">➕ เพิ่มคนนอกตาราง (มาแทน/OT)</button>
+  </div>
+  <div class="row"><button class="pri" id="aSave">💾 บันทึกเช็คชื่อ</button></div>
+  <div class="msg" id="aMsg"></div>
+  <div id="aOff" style="margin-top:10px;font-size:14px;color:var(--mut)"></div>
+</div>
+</main>
+<div id="camView"><video id="camVideo" autoplay playsinline muted></video><div id="camHint">เล็งให้เห็นตาราง Measuring Data Log · กดปุ่ม 📸 ถ่าย หรือแตะจอ</div>
+  <div id="camBar"><button id="camClose">✖ ปิด</button><button id="camShot">📸 ถ่าย</button><button id="camNative">📱 กล้องเครื่อง</button></div></div>
+<div id="viewer"><img id="viewerImg" alt=""><button id="viewerClose">ปิด</button></div>
+
+<script>
+const SUPABASE_URL = "https://vmbwqyavridusyklhxrg.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_2zb3r5NwPVCgkdY1T-y0oA_OsYW1bok";
+const TABLE = "power_sale_f2", ATT = "attendance_f2", BUCKET = "power-sale";
+const AI_URL = SUPABASE_URL + "/functions/v1/read-meter";
+const SEASON_START = "2026-12-08";
+const TARGET_DAY = 78.24, TARGET_HR = 3.26, MAX_MW = 5;
+const REASONS = ["ไฟฟ้าหลุดขนาน", "TG Trip / เครื่องหยุดฉุกเฉิน", "ไอน้ำไม่พอ / ลดโหลด", "อื่นๆ"];
+const ROSTER = {"people": [{"id": "2100094", "name": "นายจุรัตน์ รัตนสีออ", "crew": "กะA", "role": "Unit Head"}, {"id": "2100727", "name": "นายทวิปรัชญ์ อุดชาชน", "crew": "กะA", "role": "Operator"}, {"id": "2200217", "name": "นายวรพจน์ ซุ่นขวัญ", "crew": "กะA", "role": "Temporary"}, {"id": "2202973", "name": "นายกองทัพ โกสินธุ์", "crew": "กะA", "role": "Temporary"}, {"id": "2100122", "name": "นายพิทักษ์ ธรรมมาจิตร", "crew": "กะB", "role": "Unit Head"}, {"id": "2200218", "name": "นายโสภณ ไชยจินดา", "crew": "กะB", "role": "Temporary"}, {"id": "2203256", "name": "นายกิรพงษ์ ผาสุก", "crew": "กะB", "role": "Temporary"}, {"id": "2202952", "name": "นายวันชาติ ฆ้องเพราะ", "crew": "กะB", "role": "Temporary"}, {"id": "2100225", "name": "นายจรัญ จันทา", "crew": "กะC", "role": "Unit Head"}, {"id": "2100569", "name": "นายอานันท์ นิจพิทักษ์", "crew": "กะC", "role": "Team Leader"}, {"id": "2200219", "name": "นายพุฒ ถุยลา", "crew": "กะC", "role": "Temporary"}, {"id": "2202455", "name": "นายสุวัจน์ สุทวา", "crew": "กะC", "role": "Temporary"}], "sched": {"2026-11-01": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-11-02": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-03": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-04": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-05": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-06": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-07": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-08": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-11-09": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-10": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-11": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-12": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-13": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-14": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-15": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-11-16": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-17": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-18": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-19": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-20": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-21": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-22": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-11-23": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-24": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-25": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-26": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-27": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-28": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-11-29": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-11-30": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-12-01": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-12-02": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-12-03": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-12-04": {"2100094": "ปกติ", "2100727": "ปกติ", "2200217": "ปกติ", "2202973": "ปกติ", "2100122": "ปกติ", "2200218": "ปกติ", "2203256": "ปกติ", "2202952": "ปกติ", "2100225": "ปกติ", "2100569": "ปกติ", "2200219": "ปกติ", "2202455": "ปกติ"}, "2026-12-05": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-12-06": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-12-07": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2026-12-08": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2026-12-09": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2026-12-10": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2026-12-11": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2026-12-12": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-12-13": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2026-12-14": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2026-12-15": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2026-12-16": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2026-12-17": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2026-12-18": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2026-12-19": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-12-20": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2026-12-21": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2026-12-22": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2026-12-23": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2026-12-24": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2026-12-25": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2026-12-26": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2026-12-27": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2026-12-28": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2026-12-29": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2026-12-30": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2026-12-31": {"2100094": "กะCH", "2100727": "กะCH", "2200217": "กะCH", "2202973": "กะCH", "2100122": "กะAH", "2200218": "กะAH", "2203256": "กะAH", "2202952": "กะAH", "2100225": "กะBH", "2100569": "กะBH", "2200219": "กะBH", "2202455": "กะBH"}, "2027-01-01": {"2100094": "กะCH", "2100727": "กะCH", "2200217": "กะCH", "2202973": "กะCH", "2100122": "กะAH", "2200218": "กะAH", "2203256": "กะAH", "2202952": "กะAH", "2100225": "กะBH", "2100569": "กะBH", "2200219": "กะBH", "2202455": "กะBH"}, "2027-01-02": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-01-03": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-01-04": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-01-05": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-01-06": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-01-07": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-01-08": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-01-09": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-01-10": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-01-11": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-01-12": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-01-13": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-01-14": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-01-15": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-01-16": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-01-17": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2027-01-18": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2027-01-19": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-01-20": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-01-21": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-01-22": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-01-23": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-01-24": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-01-25": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-01-26": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-01-27": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-01-28": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-01-29": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-01-30": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-01-31": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-02-01": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-02-02": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-02-03": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-02-04": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-02-05": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-02-06": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-02-07": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2027-02-08": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2027-02-09": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-02-10": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-02-11": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-02-12": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-02-13": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-02-14": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-02-15": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-02-16": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-02-17": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-02-18": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-02-19": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-02-20": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-02-21": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-02-22": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-02-23": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-02-24": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-02-25": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-02-26": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-02-27": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-02-28": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2027-03-01": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2027-03-02": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-03-03": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-03-04": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-03-05": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-03-06": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-03-07": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-03-08": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-03-09": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-03-10": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-03-11": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-03-12": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-03-13": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-03-14": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-03-15": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-03-16": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-03-17": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-03-18": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-03-19": {"2100094": "กะA", "2100727": "กะA", "2200217": "กะA", "2202973": "กะA", "2100122": "กะB", "2200218": "กะB", "2203256": "กะB", "2202952": "กะB", "2100225": "กะC", "2100569": "กะC", "2200219": "กะC", "2202455": "กะC"}, "2027-03-20": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-03-21": {"2100094": "กะAC", "2100727": "กะAC", "2200217": "กะAC", "2202973": "กะAC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2027-03-22": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "กะBC", "2100569": "กะBC", "2200219": "กะBC", "2202455": "กะBC"}, "2027-03-23": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-03-24": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-03-25": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-03-26": {"2100094": "กะC", "2100727": "กะC", "2200217": "กะC", "2202973": "กะC", "2100122": "กะA", "2200218": "กะA", "2203256": "กะA", "2202952": "กะA", "2100225": "กะB", "2100569": "กะB", "2200219": "กะB", "2202455": "กะB"}, "2027-03-27": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "กะAC", "2200218": "กะAC", "2203256": "กะAC", "2202952": "กะAC", "2100225": "หยุด", "2100569": "หยุด", "2200219": "หยุด", "2202455": "หยุด"}, "2027-03-28": {"2100094": "กะBC", "2100727": "กะBC", "2200217": "กะBC", "2202973": "กะBC", "2100122": "หยุด", "2200218": "หยุด", "2203256": "หยุด", "2202952": "หยุด", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-03-29": {"2100094": "หยุด", "2100727": "หยุด", "2200217": "หยุด", "2202973": "หยุด", "2100122": "กะBC", "2200218": "กะBC", "2203256": "กะBC", "2202952": "กะBC", "2100225": "กะAC", "2100569": "กะAC", "2200219": "กะAC", "2202455": "กะAC"}, "2027-03-30": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}, "2027-03-31": {"2100094": "กะB", "2100727": "กะB", "2200217": "กะB", "2202973": "กะB", "2100122": "กะC", "2200218": "กะC", "2203256": "กะC", "2202952": "กะC", "2100225": "กะA", "2100569": "กะA", "2200219": "กะA", "2202455": "กะA"}}};
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const f = (n,d=2) => n==null||isNaN(n) ? "–" : Number(n).toLocaleString("th-TH",{minimumFractionDigits:d,maximumFractionDigits:d});
+const iso = d => { const x=new Date(d); x.setMinutes(x.getMinutes()-x.getTimezoneOffset()); return x.toISOString().slice(0,10); };
+const today = () => iso(new Date());
+const addDays = (s,n) => { const d=new Date(s+"T00:00:00"); d.setDate(d.getDate()+n); return iso(d); };
+const tsOf = (d,t) => new Date(d+"T"+t+":00").getTime();
+const ts = r => tsOf(r.rec_date, r.rec_time);
+// วันของยอดขาย: รอบ 00:00 = ปิดยอดของวันก่อนหน้า (แบบ 52A Daily Report)
+const dayOf = r => r.rec_time==="00:00" ? addDays(r.rec_date,-1) : r.rec_date;
+// MW เฉลี่ยของแต่ละชั่วโมง 00–23 ของวัน d: ชั่วโมง h อยู่ในช่วงของบันทึกที่ครอบ [h, h+1) (เวลาก่อนหน้า → เวลาบันทึก)
+function hourlyMW(d){
+  return Array.from({length:24},(_,h)=>{ const s0=tsOf(d,String(h).padStart(2,"0")+":00"), e0=s0+3.6e6;
+    const r=rows.find(r=>r.mw!=null&&r.hrs>0&&ts(r)>=e0&&ts(r)-r.hrs*3.6e6<=s0);
+    return r?{mw:r.mw,rec:r}:null; });
+}
+const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const monthName = ym => MONTHS[+ym.slice(5,7)-1]+" "+ym.slice(0,4);
+const dmy = d => `${d.slice(8)}/${d.slice(5,7)}/${d.slice(0,4)}`;
+
+// ---------- tabs ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t){
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===t));
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.id==="tab-"+t));
+  if (t==="sum") renderSummary();
+  if (t==="att") placeAttCard(true);
+}
+
+// ---------- data ----------
+let rows = [];
+async function loadAll(){
+  const from = addDays(SEASON_START,-1); let all=[], p=0;
+  while(true){
+    const { data, error } = await sb.from(TABLE).select("*").gte("rec_date",from)
+      .order("rec_date").order("rec_time").range(p*1000,p*1000+999);
+    if (error) throw error; all = all.concat(data); if (data.length<1000) break; p++;
+  }
+  let prev=null;
+  for (const r of all){
+    r.meter_mwh = r.meter_kwh/1000;
+    if (prev){
+      r.mwh=(r.meter_kwh-prev.meter_kwh)/1000; r.hrs=(ts(r)-ts(prev))/3.6e6; r.mw=r.hrs>0?r.mwh/r.hrs:null;
+      r.imp = (r.kwh_import!=null && prev.kwh_import!=null) ? (r.kwh_import-prev.kwh_import)/1000 : null;
+    } else { r.mwh=r.hrs=r.mw=r.imp=null; }
+    prev=r;
+  }
+  rows = all;
+}
+const inSeason = r => dayOf(r) >= SEASON_START && r.mwh!=null && r.mwh>=0;
+function totalsBy(keyFn){
+  const m={}; for(const r of rows) if(inSeason(r)){ const k=keyFn(r); m[k]=m[k]||{mwh:0,imp:0,hrs:0}; m[k].mwh+=r.mwh; m[k].imp+=Math.max(0,r.imp||0); m[k].hrs+=r.hrs||0; } return m;
+}
+
+// ---------- บันทึก: ฟอร์ม ----------
+const SLOTS = Array.from({length:12},(_,i)=>String(i*2).padStart(2,"0")+":00");
+$("fTime").innerHTML = SLOTS.map(s=>`<option>${s}</option>`).join("");
+// กะที่รับผิดชอบรอบเวลา: ดูจากตารางกะจริง ถ้ามี 2 กะคาบกัน (เช่น 08:00, 16:00, 00:00) ให้เป็น "กะที่เข้าทีหลัง"
+const CREWS = [
+  {start:"07:00",s:7, e:16,codes:["กะA"],  name:"กะเช้า (07–16)"},
+  {start:"07:00",s:6, e:16,codes:["กะAH"], name:"กะเช้า (06–16)"},
+  {start:"07:00",s:7, e:19,codes:["กะAC","กะACH"],name:"กะเช้า (07–19)"},
+  {start:"15:00",s:15,e:24,codes:["กะB","กะBH"],  name:"กะบ่าย (15–24)"},
+  {start:"19:00",s:19,e:31,codes:["กะBC","กะBCH"],name:"กะดึก (19–07)"},
+  {start:"23:00",s:23,e:32,codes:["กะC","กะCH"],  name:"กะดึก (23–08)"},
+];
+const shortName = n => "พี่"+String(n||"").replace(/^(นาย|น\.ส\.|นางสาว|นาง)\s*/,"").split(/\s+/)[0];
+function slotCrew(d,t){
+  const h=+t.slice(0,2); let best=null;
+  for(const [dd,rel] of [[addDays(d,-1),h+24],[d,h]]){
+    const sc=(ROSTER&&ROSTER.sched[dd])||{};
+    for(const c of CREWS){ if(rel<c.s||rel>c.e) continue;
+      const ppl=ROSTER.people.filter(p=>c.codes.includes(sc[p.id])); if(!ppl.length) continue;
+      const el=rel-c.s; if(!best||el<best.el){ const hd=ppl.find(p=>p.role==="Unit Head")||ppl[0]; best={el,date:dd,start:c.start,name:c.name,head:shortName(hd.name),people:ppl}; } }
+  }
+  if(best) best.label=`${best.name} · ${best.head}`;
+  return best;
+}
+// ชุดกะ (ทีม) ตามกลุ่มในตารางกะ — ใช้ถามเมื่อเป็นกะอื่นๆ (ปกติ/หยุด/ไม่มีในตาราง) หรือมีการสลับกะ
+const TEAMS = Object.values(ROSTER.people.reduce((m,p)=>{ const k=p.crew||"-"; (m[k]=m[k]||{key:k,ids:[],people:[]}); m[k].ids.push(String(p.id)); m[k].people.push(p); return m; },{}))
+  .map(t=>{ const hd=t.people.find(p=>p.role==="Unit Head")||t.people[0]; t.head=shortName(hd.name); t.label=`กะอื่น · ชุด${t.head}`; return t; });
+const teamOfShift = v => TEAMS.find(t=>String(v||"").includes("ชุด"+t.head));
+const shiftOf = (t,d=$("fDate").value||today()) => { const c=slotCrew(d,t); return c?c.label:""; };
+$("fShift").innerHTML=`<option value="">❓ ยังไม่ระบุ — กะชุดไหนเข้า?</option>`+TEAMS.map(t=>`<option>${esc(t.label)}</option>`).join("");
+function setShiftSel(v){ const sel=$("fShift"); if(v&&![...sel.options].some(o=>o.value===v)) sel.add(new Option(v,v),1); sel.value=v||""; renderCrewAsk(); }
+function renderCrewAsk(){ const v=$("fShift").value, box=$("crewAsk"); if(!box) return;
+  box.style.display=v?"none":"";
+  box.innerHTML=`<div class="askQ">❓ รอบนี้เป็นกะอื่น (ไม่มีในตารางกะ) — <b>กะชุดไหนเข้า?</b></div><div class="askBtns">`+
+    TEAMS.map((t,i)=>`<button type="button" data-team="${i}">ชุด${esc(t.head)}<small>${t.people.map(p=>shortName(p.name).replace(/^พี่/,"")).join(", ")}</small></button>`).join("")+`</div>`;
+  box.querySelectorAll("[data-team]").forEach(b=>b.onclick=()=>{ $("fShift").value=TEAMS[+b.dataset.team].label; renderCrewAsk(); updateNeed(); checkSave(); });
+}
+$("reasonBtns").innerHTML = REASONS.map(r=>`<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join("");
+let editingId=null, editRow=null, photo=null /*{blob,url}*/, ai=null /*{minus,plus,raw}*/, reason=null, lastReport=null, manual=false;
+function setManual(on){
+  manual=on; $("manualRow").style.display=on?"":"none";
+  ["fMinus","fPlus"].forEach(id=>{ $(id).readOnly=false; $(id).placeholder="พิมพ์ตัวเลขตามรูป"; });
+  document.querySelectorAll(".srcLbl").forEach(x=>x.textContent=on?"พิมพ์เอง":"อ่านจากรูป / แก้ได้");
+}
+// พิมพ์/แก้ตัวเลขเองได้ทุกเมื่อ → ต้องกด ✔️ ตรวจตัวเลข ก่อนบันทึก
+["fMinus","fPlus"].forEach(id=>$(id).addEventListener("input",()=>{
+  if(!manual){ setManual(true); }
+  if(ai&&ai.minus!=null) ai={raw:ai.raw};
+  $("confirmRow").style.display="none"; $("fConfirm").checked=false;
+  if(!photo) aiMsg("👉 ถ่ายรูปจอก่อน (ใช้เป็นหลักฐาน) แล้วกด ✔️ ตรวจตัวเลข","info");
+  checkSave(); }));
+const numIn=id=>parseInt(String($(id).value).replace(/[^0-9]/g,""),10);
+
+function resetForm(){
+  editingId=null; editRow=null; photo=null; ai=null; reason=null;
+  $("fDate").value=today();
+  const h=new Date().getHours(); $("fTime").value=SLOTS[Math.floor(h/2)];
+  setShiftSel(shiftOf($("fTime").value));
+  setManual(false); $("confirmRow").style.display="none"; $("fConfirm").checked=false; $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
+  $("reasonText").value=""; setReason(null); $("reasonBox").style.display="none";
+  $("formTitle").textContent="บันทึกค่ามิเตอร์"; $("formCard").classList.remove("editing");
+  $("btnCancel").style.display="none"; updateNeed(); checkSave();
+}
+function updateNeed(){ const d=$("fDate").value, t=$("fTime").value; $("needRow").textContent=`[${d.slice(5,7)}-${d.slice(8)}] ${t}`;
+  $("slotBigTime").textContent=`${d===today()?"วันนี้":dmy(d).slice(0,5)} · รอบ ${t} น.`; $("slotBigShift").textContent=$("fShift").value||"❓ ยังไม่ระบุกะ"; }
+$("btnSlotEdit").onclick=()=>{ const e=$("slotEdit"), on=e.style.display==="none"; e.style.display=on?"":"none"; $("btnSlotEdit").textContent=on?"✔️ เสร็จ":"✏️ เปลี่ยน"; };
+$("fShift").onchange=()=>{ renderCrewAsk(); updateNeed(); checkSave(); };
+const showReportBig=()=>{ if(lastReport){ $("viewerImg").src=lastReport.url; $("viewer").style.display="flex"; } };
+$("fTime").onchange=$("fDate").onchange=()=>{ setShiftSel(shiftOf($("fTime").value)); slotChanged(); };
+function slotChanged(){ updateNeed(); if(photo && ai?.raw) evaluate(ai.raw); }
+function setReason(r){ reason=r; document.querySelectorAll("#reasonBtns button").forEach(b=>b.classList.toggle("on",b.dataset.r===r)); checkSave(); }
+$("reasonBtns").onclick=e=>{ const b=e.target.closest("button"); if(b) setReason(reason===b.dataset.r?null:b.dataset.r); };
+$("reasonText").oninput=checkSave; $("fConfirm").onchange=checkSave;
+const say=(t,c="")=>{ $("msg").textContent=t; $("msg").className="msg "+c; };
+const aiMsg=(t,c)=>{ $("aiBox").innerHTML=`<div class="alert ${c}">${t}</div>`; };
+
+// ---------- รูป + AI ----------
+// กล้องในหน้าเว็บ (เปิดกล้องหลังทันที) — ถ้าเบราว์เซอร์ไม่ให้ใช้ ค่อยใช้กล้องของเครื่องแทน
+let camStream=null;
+function camStop(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } $("camView").style.display="none"; }
+$("btnCam").onclick=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia) return $("fCam").click();
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+    $("camVideo").srcObject=camStream; $("camView").style.display="flex"; await $("camVideo").play().catch(()=>{});
+  }catch(e){ camStop(); aiMsg("⚠️ เปิดกล้องในเว็บไม่ได้ ("+esc(e.name||e.message)+") — ใช้กล้องของเครื่องแทน\nถ้าเบราว์เซอร์ถามสิทธิ์กล้อง ให้กด \"อนุญาต\"","info"); $("fCam").click(); }
+};
+$("camClose").onclick=camStop;
+$("camVideo").onclick=()=>$("camShot").click();
+$("camNative").onclick=()=>{ camStop(); $("fCam").click(); };
+$("camShot").onclick=()=>{ const v=$("camVideo"); if(!v.videoWidth) return;
+  const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext("2d").drawImage(v,0,0);
+  c.toBlob(b=>{ camStop(); if(b) takePhoto(b); },"image/jpeg",0.92); };
+$("fCam").onchange=$("fFile").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhoto(x); };
+$("btnFile").onclick=()=>$("fFile").click();
+const busy=()=>$("btnCam").disabled;
+const imgFromList=items=>{ const x=[...(items||[])].find(i=>i.kind==="file"&&i.type.startsWith("image/")); return x?x.getAsFile():null; };
+document.addEventListener("paste",e=>{
+  if(!$("tab-log").classList.contains("on")) return;
+  const f=imgFromList(e.clipboardData?.items);
+  if(f){ e.preventDefault(); if(!busy()) takePhoto(f); }
+  else if(e.target===$("dropZone")){ e.preventDefault(); aiMsg("❌ ในคลิปบอร์ดไม่มีรูป — คัดลอกรูปก่อน แล้ววางใหม่","bad"); }
+});
+// ช่องวางรูป: กันพิมพ์ข้อความ / เก็บกวาดสิ่งที่วางลงไป
+$("dropZone").addEventListener("beforeinput",e=>{ if(e.inputType!=="insertFromPaste") e.preventDefault(); });
+$("dropZone").addEventListener("input",()=>{ const z=$("dropZone"), im=z.querySelector("img");
+  if(im&&im.src&&!busy()) fetch(im.src).then(r=>r.blob()).then(b=>b.type.startsWith("image/")&&takePhoto(b)).catch(()=>{});
+  z.innerHTML=""; });
+["dragenter","dragover"].forEach(t=>$("dropZone").addEventListener(t,e=>{ e.preventDefault(); $("dropZone").classList.add("over"); }));
+["dragleave","drop"].forEach(t=>$("dropZone").addEventListener(t,()=>$("dropZone").classList.remove("over")));
+$("dropZone").addEventListener("drop",e=>{ e.preventDefault(); const f=[...(e.dataTransfer?.files||[])].find(f=>f.type.startsWith("image/"));
+  if(f){ if(!busy()) takePhoto(f); } else aiMsg("❌ ลากมาเฉพาะไฟล์รูป","bad"); });
+$("btnPaste").onclick=async()=>{
+  if(busy()) return;
+  try{
+    if(!navigator.clipboard?.read) throw new Error("x");
+    for(const it of await navigator.clipboard.read()){ const t=it.types.find(t=>t.startsWith("image/")); if(t){ takePhoto(await it.getType(t)); return; } }
+    aiMsg("❌ ในคลิปบอร์ดไม่มีรูป — คัดลอกรูปก่อน แล้วกด 📋 วางรูปใหม่","bad");
+  }catch(_){ $("dropZone").focus(); aiMsg("👉 เบราว์เซอร์นี้ไม่ให้ปุ่มอ่านคลิปบอร์ด — กดค้างที่ช่อง 📥 แล้วเลือก \"วาง\" แทน","info"); }
+};
+async function toJpeg(file,max=2200,q=0.88){
+  const img=await createImageBitmap(file); const r=Math.min(1,max/Math.max(img.width,img.height));
+  const c=document.createElement("canvas"); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r);
+  const g=c.getContext("2d"); g.drawImage(img,0,0,c.width,c.height);
+  // วัดความสว่าง/ความคมคร่าวๆ
+  const s=g.getImageData(0,0,c.width,c.height).data; let sum=0,n=0,edge=0;
+  for(let i=0;i<s.length;i+=4*97){ const v=(s[i]+s[i+1]+s[i+2])/3; sum+=v; n++; if(i>=4*97){ const p=(s[i-4*97]+s[i-4*97+1]+s[i-4*97+2])/3; edge+=Math.abs(v-p);} }
+  const blob=await new Promise(res=>c.toBlob(res,"image/jpeg",q));
+  return {blob, bright:sum/n, sharp:edge/n};
+}
+const b64 = blob => new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
+
+async function takePhoto(file){
+  ai=null; setManual(false); $("confirmRow").style.display="none"; $("fMinus").value=""; $("fPlus").value=""; checkSave();
+  const j=await toJpeg(file); photo={blob:j.blob,url:URL.createObjectURL(j.blob)};
+  $("photoBox").innerHTML=`<img src="${photo.url}" alt="รูปจอ" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'"><div class="msg" style="color:var(--mut)">แตะรูปเพื่อขยาย</div>`;
+  if(j.bright<45){ aiMsg("❌ รูปมืดเกินไป — เปิดแฟลชหรือเข้าใกล้จอแล้วถ่ายใหม่","bad"); photo=null; return; }
+  photo.jpeg=j.blob;
+  await runAI();
+}
+async function runAI(){
+  if(!photo||!photo.jpeg) return;
+  setManual(false); $("manualRow").style.display="none";
+  aiMsg("⏳ กำลังให้ AI อ่านตัวเลขจากรูป… (ถ้า AI ยุ่ง ระบบจะลองใหม่/สลับรุ่นเอง อาจใช้เวลาถึง 2 นาที อย่าปิดหน้านี้)","info");
+  $("btnCam").disabled=true; $("btnRetryAI").disabled=true;
+  try{
+    const res=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY},
+      body:JSON.stringify({image:await b64(photo.jpeg),media_type:"image/jpeg"})});
+    const out=await res.json().catch(()=>({error:"HTTP "+res.status}));
+    if(!res.ok||out.error){ const e=new Error(out.error||out.msg||out.message||("HTTP "+res.status)); e.down=res.status>=429; e.quota=out.code==="quota"; throw e; }
+    evaluate(out);
+  }catch(err){
+    if(err.down!==false){ // AI ใช้ไม่ได้ (โควตาหมด/ล่ม/เน็ต) → ใช้รูปเดิม แล้วพิมพ์ตัวเลขเอง หรือกดให้ AI ลองอีกครั้ง
+      setManual(true);
+      const why=err.quota?"โควตา AI ฟรีวันนี้หมด (รีเซ็ต 15:00)":"AI ยุ่ง/ใช้ไม่ได้ชั่วคราว — ลองแล้วทุกรุ่น";
+      aiMsg("⚠️ "+why+" ("+esc(err.message).slice(0,100)+")\nรูปนี้ใช้ได้ — พิมพ์ kWH- และ kWH+ แถวเวลา "+$("needRow").textContent+" ตามรูป แล้วกด ✔️ ตรวจตัวเลข\nหรือรอสักครู่แล้วกด 🔄 ให้ AI อ่านอีกครั้ง","bad");
+    } else { aiMsg("❌ ส่งรูปไม่สำเร็จ: "+esc(err.message)+"\nลองใหม่อีกครั้ง","bad"); photo=null; }
+  }
+  $("btnCam").disabled=false; $("btnRetryAI").disabled=false;
+}
+$("btnRetryAI").onclick=runAI;
+$("btnManual").onclick=()=>{
+  if(!photo) return aiMsg("❌ ถ่ายรูปจอก่อน (ใช้เป็นหลักฐาน) แล้วค่อยกด ✔️ ตรวจตัวเลข","bad");
+  const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${$("fTime").value}`, mi=numIn("fMinus"), pl=numIn("fPlus");
+  if(!Number.isFinite(mi)||!Number.isFinite(pl)) return aiMsg("❌ พิมพ์ kWH- และ kWH+ ให้ครบ (ตัวเลขเต็ม ไม่มีทศนิยม)","bad");
+  if(String(mi).length<6||String(pl).length<6) return aiMsg("❌ ตัวเลขสั้นผิดปกติ ตรวจกับรูปอีกครั้ง","bad");
+  evaluate({quality:"ok",manual:true,rows:[{hour:need,kwh_minus:mi,kwh_plus:pl,confident:true}]});
+};
+function prevRow(t){ return [...rows].reverse().find(r=>ts(r)<t && r.id!==editingId); }
+function evaluate(out){
+  ai={raw:out}; if(!manual){ $("fMinus").value=""; $("fPlus").value=""; }
+  const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${$("fTime").value}`;
+  const norm=h=>String(h||"").replace(/[\[\]]/g,"").replace(/\s+/g," ").trim();
+  const bad=t=>{ $("confirmRow").style.display="none"; aiMsg(t+(manual?"\n\n👉 ตรวจตัวเลข/เวลาที่พิมพ์ให้ตรงกับรูป":"\n\n👉 กด 📷 ถ่ายรูปใหม่"),"bad"); ai={raw:out}; checkSave(); };
+  if(out.quality && out.quality!=="ok") return bad({blurry:"❌ รูปเบลอ อ่านตัวเลขไม่ชัด",dark:"❌ รูปมืดเกินไป",not_scada:"❌ ไม่ใช่หน้าจอ Measuring Data Log"}[out.quality]||"❌ รูปไม่ชัด");
+  const list=(out.rows||[]);
+  // ตรวจความสอดคล้องทุกแถว: เวลาเรียงกัน kWH- ต้องไม่ลดลง และไม่เพิ่มเกิน 5 MW ระหว่างแถว (กัน AI อ่านเลื่อนแถว)
+  if(!out.manual){
+    const pm=h=>{ const m=norm(h).match(/^(\d\d)-(\d\d) (\d\d):(\d\d)$/); return m? ((+m[1]*31+ +m[2])*24*60 + +m[3]*60 + +m[4]) : null; };
+    const seq=[...new Map(list.filter(r=>pm(r.hour)!=null&&Number.isFinite(+r.kwh_minus)).map(r=>[pm(r.hour),r])).entries()].sort((a,b)=>a[0]-b[0]);
+    for(let i=1;i<seq.length;i++){
+      const dm=seq[i][0]-seq[i-1][0], dk=seq[i][1].kwh_minus-seq[i-1][1].kwh_minus;
+      if(dk<0 || (dm>0 && dk/1000/(dm/60)>MAX_MW*1.2)) return bad(`❌ ตัวเลขในรูปไม่ต่อเนื่องกัน (แถว ${norm(seq[i-1][1].hour)} → ${norm(seq[i][1].hour)})\nAI อาจอ่านผิดแถว`);
+    }
+  }
+  const row=list.find(r=>norm(r.hour)===need);
+  if(!row){
+    const seen=list.map(r=>norm(r.hour)).filter(Boolean);
+    return bad(`❌ ไม่พบแถวเวลา [${need}] ในรูป\nเวลาที่เห็นในรูป: ${seen.slice(0,6).join(", ")||"-"}${seen.length>6?" …":""}\nเลือกรอบเวลาให้ตรง หรือถ่ายให้เห็นแถว ${$("fTime").value}`);
+  }
+  if(row.confident===false || !Number.isFinite(+row.kwh_minus) || !Number.isFinite(+row.kwh_plus)) return bad(`❌ ตัวเลขแถว ${need} ไม่ชัด อ่านไม่ครบทุกหลัก`);
+  const minus=+row.kwh_minus, plus=+row.kwh_plus, t=tsOf(d,$("fTime").value), prev=prevRow(t);
+  let note=`${manual?"✅ ตัวเลขที่พิมพ์ผ่านการตรวจ":"✅ อ่านได้"}: แถว [${need}]\nkWH- = ${minus.toLocaleString()} · kWH+ = ${plus.toLocaleString()}`;
+  if(prev){
+    const mwh=(minus-prev.meter_kwh)/1000, h=(t-ts(prev))/3.6e6, mw=h>0?mwh/h:0;
+    if(minus<prev.meter_kwh) return bad(`❌ kWH- (${minus.toLocaleString()}) น้อยกว่าครั้งก่อน ${prev.rec_time} (${(+prev.meter_kwh).toLocaleString()})\nตัวเลขหรือเวลาอาจผิด`);
+    if(mw>MAX_MW) return bad(`❌ ได้ ${f(mwh,3)} MWh ใน ${f(h,1)} ชม. = ${f(mw,2)} MW เกิน ${MAX_MW} MW ผิดปกติ\nตัวเลขหรือเวลาอาจอ่านผิด`);
+    note+=`\nรอบนี้ขาย ${f(mwh,3)} MWh ใน ${f(h,1)} ชม. (เฉลี่ย ${f(mw,2)} MW) · เป้า ${f(h*TARGET_HR,1)} MWh`;
+    const imp=prev.kwh_import!=null?(plus-prev.kwh_import)/1000:0;
+    if(imp<0) return bad(`❌ kWH+ น้อยกว่าครั้งก่อน ตัวเลขอาจอ่านผิด`);
+    $("reasonBox").style.display = imp>0 ? "" : "none";
+    if(imp>0) note+=`\n⚠️ มีไฟรับเข้า ${f(imp,3)} MWh — เลือกเหตุผลด้านล่าง`;
+  } else { note+="\n(ไม่มีค่าก่อนหน้าให้เทียบ)"; $("reasonBox").style.display="none"; }
+  $("confirmRow").style.display=""; $("fConfirm").checked=false; $("confirmRowTime").textContent=$("fTime").value;
+  ai={minus,plus,raw:out}; if(manual) setManual(false), $("manualRow").style.display="none"; $("fMinus").value=minus.toLocaleString(); $("fPlus").value=plus.toLocaleString();
+  aiMsg(note,"ok"); checkSave();
+}
+function reasonText(){ const t=$("reasonText").value.trim(); return reason ? (reason==="อื่นๆ"? t : reason+(t?" — "+t:"")) : ""; }
+function checkSave(){
+  const needR=$("reasonBox").style.display!=="none";
+  const okReason=!needR || (reason && (reason!=="อื่นๆ" || $("reasonText").value.trim()));
+  const editOnlyReason = editingId && !photo;
+  const okConfirm = !(ai&&ai.minus!=null&&photo) || $("fConfirm").checked;
+  const okCrew=!!$("fShift").value;
+  $("btnSave").disabled = !okCrew || !( (ai&&ai.minus!=null&&photo) || editOnlyReason ) || !okReason || !okConfirm;
+}
+
+$("btnSave").onclick=async()=>{
+  $("btnSave").disabled=true; say("กำลังบันทึก…");
+  try{
+    const row={rec_date:$("fDate").value,rec_time:$("fTime").value,shift:$("fShift").value,updated_at:new Date().toISOString()};
+    if($("reasonBox").style.display!=="none") row.import_reason=reasonText(); else if(photo) row.import_reason=null;
+    if(photo){
+      const path=`f2/${row.rec_date}/${row.rec_time.replace(":","")}-${Date.now()}.jpg`;
+      const {error}=await sb.storage.from(BUCKET).upload(path,photo.blob,{contentType:"image/jpeg"});
+      if(error) throw error;
+      row.images=[sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl];
+      row.meter_kwh=ai.minus; row.kwh_import=ai.plus; row.ai_read=ai.raw;
+    }
+    const {error}=editingId ? await sb.from(TABLE).update(row).eq("id",editingId) : await sb.from(TABLE).insert(row);
+    if(error){ if(error.code==="23505") throw new Error("รอบ "+row.rec_time+" ของวันนี้บันทึกไปแล้ว — กด ✏️ ที่รายการเดิมเพื่อแก้"); throw error; }
+    const d=row.rec_date, t=row.rec_time;
+    resetForm(); $("vDate").value=dayOf(row); await refresh();
+    say("✅ บันทึกแล้ว · กำลังสร้าง Report…","ok");
+    await makeReport(d,t);
+    say("✅ บันทึกแล้ว · Report ถูกบันทึกลงเครื่อง (ถ้าไม่ขึ้น กดปุ่ม 📥 ด้านล่าง)","ok");
+  }catch(err){ say("❌ "+(err.message||err),"bad"); checkSave(); }
+};
+$("btnCancel").onclick=()=>{ resetForm(); say(""); };
+
+// ---------- รายการวัน ----------
+function renderDay(){
+  const d=$("vDate").value, list=rows.filter(r=>dayOf(r)===d);
+  const tot=list.reduce((s,r)=>s+(r.mwh>0?r.mwh:0),0), imp=list.reduce((s,r)=>s+Math.max(0,r.imp||0),0);
+  const isToday=d===today(), hrsGone=isToday?(new Date().getHours()+new Date().getMinutes()/60):24;
+  const shouldBe=Math.min(TARGET_DAY,hrsGone*TARGET_HR), pct=tot/TARGET_DAY*100;
+  $("dayKpi").innerHTML=`
+    <div class="kpi"><small>ขายวันนี้</small><b>${f(tot,2)} MWh</b><div class="bar"><i class="${tot<shouldBe?'low':''}" style="width:${Math.min(100,pct)}%"></i></div></div>
+    <div class="kpi"><small>เป้าทั้งวัน</small><b>${TARGET_DAY} MWh</b><small>${f(pct,0)}%</small></div>
+    <div class="kpi"><small>${isToday?'ควรได้ถึงตอนนี้':'เป้า'}</small><b class="${tot>=shouldBe?'good':'low'}">${f(shouldBe,1)} MWh</b></div>
+    <div class="kpi imp"><small>รับเข้าวันนี้</small><b class="${imp>0?'imp':''}">${f(imp,3)} MWh</b></div>
+    <div class="kpi"><small>จำนวนบันทึก</small><b>${list.length}/12</b></div>`;
+  $("tbody").innerHTML = list.length ? list.map(r=>{
+    const tgt=r.hrs?r.hrs*TARGET_HR:null, cls=r.mwh==null?'':(r.mwh>=tgt?'good':'low');
+    return `<tr><td>${r.rec_date!==d?"24:00":esc(r.rec_time)}</td><td class="num">${f(r.meter_mwh,3)}</td>
+      <td class="num ${cls}">${f(r.mwh,3)}</td><td class="num ${cls}">${f(r.mw,2)}</td>
+      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td><td>${esc(r.import_reason||'')}</td>
+      <td>${(r.images||[]).map(u=>`<img src="${esc(u)}" data-v="${esc(u)}">`).join("")}</td>
+      <td><button data-e="${r.id}" title="แก้ไข">✏️</button> <button data-rp="${r.id}" title="Report">📄</button></td></tr>`; }).join("")
+    : `<tr><td colspan="8">ยังไม่มีข้อมูลวันนี้</td></tr>`;
+}
+$("tbody").onclick=async e=>{
+  const v=e.target.dataset.v; if(v){ $("viewerImg").src=v; $("viewer").style.display="flex"; return; }
+  const rp=e.target.dataset.rp; if(rp){ const r=rows.find(x=>String(x.id)===rp); await makeReport(r.rec_date,r.rec_time); showReportBig(); return; }
+  const id=e.target.dataset.e; if(!id) return;
+  const r=rows.find(x=>String(x.id)===id);
+  showTab("log"); resetForm(); editingId=r.id; editRow=r;
+  $("fDate").value=r.rec_date; $("fTime").value=r.rec_time; setShiftSel(r.shift); updateNeed();
+  $("fMinus").value=(+r.meter_kwh).toLocaleString(); $("fPlus").value=r.kwh_import!=null?(+r.kwh_import).toLocaleString():"";
+  if(r.imp>0){ $("reasonBox").style.display=""; const known=REASONS.find(x=>(r.import_reason||"").startsWith(x));
+    if(known && known!=="อื่นๆ"){ setReason(known); $("reasonText").value=(r.import_reason||"").slice(known.length).replace(/^ — /,""); }
+    else if(r.import_reason){ setReason("อื่นๆ"); $("reasonText").value=r.import_reason; } }
+  aiMsg("แก้ไขรายการเดิม: แก้เหตุผลได้เลย · ถ้าจะแก้ตัวเลขต้องถ่ายรูปใหม่","info");
+  $("formTitle").textContent=`แก้ไข ${dmy(r.rec_date)} ${r.rec_time}`; $("formCard").classList.add("editing");
+  $("btnCancel").style.display=""; checkSave(); window.scrollTo({top:$("formCard").offsetTop-10,behavior:"smooth"});
+};
+$("viewer").onclick=e=>{ if(e.target.id!=="viewerImg") $("viewer").style.display="none"; };
+$("vDate").onchange=renderDay; $("btnRefresh").onclick=refresh;
+
+// ---------- สะสม ----------
+function renderSummary(){
+  const t=today(), days=[]; for(let d=SEASON_START; d<=t; d=addDays(d,1)) days.push(d);
+  const byDay=totalsBy(dayOf), byMon=totalsBy(r=>dayOf(r).slice(0,7)), all=totalsBy(()=>"all").all||{mwh:0,imp:0,hrs:0};
+  const nDays=days.length, tgt=nDays*TARGET_DAY, pct=tgt?all.mwh/tgt*100:0;
+  $("seasonKpi").innerHTML=`
+    <div class="kpi"><small>ขายสะสมทั้งฤดู</small><b>${f(all.mwh,2)} MWh</b><div class="bar"><i class="${pct<100?'low':''}" style="width:${Math.min(100,pct)}%"></i></div></div>
+    <div class="kpi"><small>เป้าสะสม (${nDays} วัน × ${TARGET_DAY})</small><b>${f(tgt,0)} MWh</b><small class="${pct>=100?'good':'low'}">${f(pct,1)}%</small></div>
+    <div class="kpi"><small>ต่าง (ได้ − เป้า)</small><b class="${all.mwh>=tgt?'good':'low'}">${f(all.mwh-tgt,2)} MWh</b></div>
+    <div class="kpi"><small>เฉลี่ยต่อวัน</small><b>${f(nDays?all.mwh/nDays:0,2)} MWh</b></div>
+    <div class="kpi"><small>เฉลี่ยกำลังผลิต</small><b>${f(all.hrs?all.mwh/all.hrs:0,2)} MW</b><small>เป้า ${TARGET_HR} MW</small></div>
+    <div class="kpi imp"><small>รับเข้าสะสม</small><b class="${all.imp>0?'imp':''}">${f(all.imp,3)} MWh</b></div>`;
+  const months={}; for(const d of days){ const ym=d.slice(0,7); months[ym]=(months[ym]||0)+1; }
+  const yms=Object.keys(months);
+  $("monthBody").innerHTML = yms.map(ym=>{ const m=byMon[ym]||{mwh:0,imp:0,hrs:0}, nd=months[ym], tg=nd*TARGET_DAY, p=m.mwh/tg*100;
+    return `<tr><td>${monthName(ym)}</td><td class="num">${nd}</td><td class="num">${f(m.mwh,2)}</td><td class="num">${f(tg,0)}</td>
+      <td class="num ${p>=100?'good':'low'}">${f(p,1)}%</td><td class="num">${f(m.mwh/nd,2)}</td><td class="num">${f(m.hrs?m.mwh/m.hrs:0,2)}</td><td class="num ${m.imp>0?'imp':''}">${f(m.imp,3)}</td></tr>`; }).join("")
+    + `<tr style="font-weight:600"><td>รวมฤดู</td><td class="num">${nDays}</td><td class="num">${f(all.mwh,2)}</td><td class="num">${f(tgt,0)}</td><td class="num">${f(pct,1)}%</td><td class="num">${f(nDays?all.mwh/nDays:0,2)}</td><td class="num">${f(all.hrs?all.mwh/all.hrs:0,2)}</td><td class="num">${f(all.imp,3)}</td></tr>`;
+  const sel=$("sumMonth"), cur=sel.value||yms[yms.length-1];
+  sel.innerHTML=yms.map(ym=>`<option value="${ym}">${monthName(ym)}</option>`).join(""); sel.value=yms.includes(cur)?cur:yms[yms.length-1];
+  let acc=0;
+  $("dayBody").innerHTML = days.filter(d=>d.startsWith(sel.value)).map(d=>{ const v=(byDay[d]||{}).mwh||0, im=(byDay[d]||{}).imp||0; acc+=v; const p=v/TARGET_DAY*100;
+    return `<tr><td>${d.slice(8)}/${d.slice(5,7)}</td><td class="num">${f(v,2)}</td>
+      <td class="num ${p>=100?'good':'low'}">${f(p,0)}%</td><td><div class="bar"><i class="${p<100?'low':''}" style="width:${Math.min(100,p)}%"></i></div></td>
+      <td class="num">${f(acc,2)}</td><td class="num ${im>0?'imp':''}">${f(im,3)}</td></tr>`; }).join("") || `<tr><td colspan="6">ไม่มีข้อมูล</td></tr>`;
+  const imps=rows.filter(r=>inSeason(r)&&r.imp>0).reverse();
+  $("impBody").innerHTML = imps.map(r=>`<tr><td>${dmy(r.rec_date)}</td><td>${esc(r.rec_time)}</td><td class="num imp">${f(r.imp,3)}</td><td>${esc(r.import_reason||'-')}</td></tr>`).join("") || `<tr><td colspan="4">ไม่มีไฟรับเข้า 👍</td></tr>`;
+}
+$("sumMonth").onchange=renderSummary;
+
+// ---------- เช็คชื่อ ----------
+const STARTS = {
+  "07:00":{label:"กะเช้า เริ่ม 07:00", codes:["กะA","กะAH","กะAC","กะACH"]},
+  "15:00":{label:"กะบ่าย เริ่ม 15:00", codes:["กะB","กะBH"]},
+  "19:00":{label:"กะยาว เริ่ม 19:00", codes:["กะBC","กะBCH"]},
+  "23:00":{label:"กะดึก เริ่ม 23:00", codes:["กะC","กะCH"]},
+};
+const P = ROSTER.people, PBY = Object.fromEntries(P.map(p=>[p.id,p]));
+let attState={}, extra=[], curShiftDone=null;
+function nowShift(){ const h=new Date().getHours();
+  return { date: h<7 ? addDays(today(),-1) : today(), start: h>=23||h<7 ? "23:00" : h<15 ? "07:00" : h<19 ? "15:00" : "19:00" }; }
+function fixStart(d,s){ // ถ้าวันนั้นไม่มีกะยาว 19:00 ให้ใช้ 15:00
+  const sc=ROSTER.sched[d]||{}; if(s==="19:00" && !Object.values(sc).some(c=>STARTS["19:00"].codes.includes(c))) return "15:00"; return s; }
+function fillShiftSel(){
+  const d=$("aDate").value, sc=ROSTER.sched[d]||{}, cur=$("aShift").value;
+  const keys=Object.keys(STARTS).filter(k=>k!=="19:00" || Object.values(sc).some(c=>STARTS["19:00"].codes.includes(c)));
+  $("aShift").innerHTML=keys.map(k=>`<option value="${k}">${STARTS[k].label}</option>`).join("");
+  $("aShift").value=keys.includes(cur)?cur:keys[0];
+}
+$("aBy").innerHTML=`<option value="">— เลือก —</option>`+P.map(p=>`<option>${esc(p.name)}</option>`).join("");
+$("aAdd").innerHTML=`<option value="">เลือกชื่อ…</option>`+P.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.crew)})</option>`).join("");
+async function loadAtt(){
+  fillShiftSel(); extra=[];
+  const d=$("aDate").value, s=$("aShift").value;
+  const {data,error}=await sb.from(ATT).select("*").eq("att_date",d).eq("shift_start",s);
+  if(error){ $("aMsg").textContent="โหลดไม่ได้: "+error.message; $("aMsg").className="msg bad"; return []; }
+  attState={}; for(const r of data){ attState[r.emp_id]={status:r.status,note:r.note||""}; if(r.checked_by) $("aBy").value=r.checked_by; }
+  renderAtt(); loadAttSum(); return data;
+}
+function scheduled(){ const sc=ROSTER.sched[$("aDate").value]||{}, codes=STARTS[$("aShift").value].codes; return P.filter(p=>codes.includes(sc[p.id])); }
+function renderAtt(){
+  const d=$("aDate").value, sc=ROSTER.sched[d]||{}, sch=scheduled();
+  const ids=[...new Set([...sch.map(p=>p.id), ...Object.keys(attState), ...extra])];
+  $("aList").innerHTML = ids.length ? ids.map(id=>{ const p=PBY[id]||{name:id,crew:"",role:""}, st=attState[id]||{}, off=!sch.some(x=>x.id===id);
+    return `<div class="person" data-id="${id}"><div class="nm">${esc(p.name)}<small>${esc(p.role)} · ${esc(p.crew)} · ตาราง: ${esc(sc[id]||'-')}${off?' · <b>นอกตาราง</b>':''}</small></div>
+      <div class="st">${["มา","สาย","ลา","ขาด"].map(s=>`<button data-s="${s}" class="${st.status===s?'on':''}">${s}</button>`).join(" ")}</div>
+      <input placeholder="หมายเหตุ" value="${esc(st.note||'')}"></div>`; }).join("")
+    : `<p>ตารางกะไม่มีคนเข้ารอบนี้ในวันที่เลือก</p>`;
+  const chips=c=>P.filter(p=>sc[p.id]===c).map(p=>`<span class="chip">${esc(p.name)}</span>`).join("");
+  $("aOff").innerHTML=(chips("หยุด")?`วันหยุดตามตาราง: ${chips("หยุด")}<br>`:"")+(chips("ปกติ")?`เวลาปกติ 08–17: ${chips("ปกติ")}`:"")+(ROSTER.sched[d]?"":"⚠️ วันที่นี้ไม่อยู่ในตารางกะ (มีถึง 31 มี.ค. 2027)");
+}
+$("aList").onclick=e=>{ const b=e.target.closest("button[data-s]"); if(!b) return;
+  const id=b.closest(".person").dataset.id; attState[id]=attState[id]||{note:""};
+  attState[id].status = attState[id].status===b.dataset.s ? null : b.dataset.s;
+  b.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.s===attState[id].status)); };
+$("aList").oninput=e=>{ if(e.target.tagName!=="INPUT") return; const id=e.target.closest(".person").dataset.id; attState[id]=attState[id]||{}; attState[id].note=e.target.value; };
+$("aAddBtn").onclick=()=>{ const id=$("aAdd").value; if(id && !extra.includes(id)){ extra.push(id); renderAtt(); } };
+$("aDate").onchange=loadAtt; $("aShift").onchange=loadAtt;
+$("aSave").onclick=async()=>{
+  const by=$("aBy").value; if(!by){ $("aMsg").textContent="เลือกชื่อผู้เช็คชื่อก่อน"; $("aMsg").className="msg bad"; return; }
+  const d=$("aDate").value, s=$("aShift").value;
+  const recs=Object.entries(attState).filter(([,v])=>v.status).map(([id,v])=>({att_date:d,shift_start:s,emp_id:id,
+    emp_name:(PBY[id]||{}).name||id,status:v.status,note:v.note||null,checked_by:by,updated_at:new Date().toISOString()}));
+  const miss=scheduled().filter(p=>!(attState[p.id]||{}).status).length;
+  if(!recs.length){ $("aMsg").textContent="ยังไม่ได้ติ๊กใครเลย"; $("aMsg").className="msg bad"; return; }
+  $("aSave").disabled=true;
+  const {error}=await sb.from(ATT).upsert(recs,{onConflict:"att_date,shift_start,emp_id"});
+  $("aSave").disabled=false;
+  if(error){ $("aMsg").textContent="❌ "+error.message; $("aMsg").className="msg bad"; return; }
+  $("aMsg").textContent=`✅ บันทึก ${recs.length} คน`+(miss?` · ยังไม่ได้ติ๊ก ${miss} คน`:""); $("aMsg").className="msg ok";
+  loadAttSum(); placeAttCard();
+};
+async function loadAttSum(){
+  const ym=$("aDate").value.slice(0,7), end=addDays(ym+"-01",40).slice(0,7)+"-01";
+  const {data}=await sb.from(ATT).select("emp_id,emp_name,status").gte("att_date",ym+"-01").lt("att_date",end);
+  const m={}; for(const r of data||[]){ m[r.emp_id]=m[r.emp_id]||{name:r.emp_name,"มา":0,"สาย":0,"ลา":0,"ขาด":0}; m[r.emp_id][r.status]++; }
+  $("aSum").innerHTML=Object.values(m).map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x["มา"]}</td><td class="num">${x["สาย"]}</td><td class="num">${x["ลา"]}</td><td class="num ${x["ขาด"]?'low':''}">${x["ขาด"]}</td></tr>`).join("")
+    || `<tr><td colspan="5">ยังไม่มีข้อมูลเดือนนี้</td></tr>`;
+}
+// กะปัจจุบันยังไม่เช็คชื่อ → แสดงในหน้าบันทึก, เช็คแล้ว → แสดงเฉพาะหน้าเช็คชื่อ
+async function placeAttCard(goAttTab){
+  const ns=nowShift(); ns.start=fixStart(ns.date,ns.start);
+  const {count}=await sb.from(ATT).select("id",{count:"exact",head:true}).eq("att_date",ns.date).eq("shift_start",ns.start);
+  curShiftDone=(count||0)>0;
+  const card=$("attCard");
+  if(!curShiftDone && !goAttTab){
+    $("attSlotLog").appendChild(card); $("attTitle").textContent=`✅ เช็คชื่อ ${STARTS[ns.start].label} (ยังไม่ได้เช็ค)`;
+    if($("aDate").value!==ns.date || $("aShift").value!==ns.start){ $("aDate").value=ns.date; fillShiftSel(); $("aShift").value=ns.start; await loadAtt(); }
+  } else {
+    $("attSlotAtt").prepend(card); $("attTitle").textContent="✅ เช็คชื่อเริ่มกะ (ตามตารางกะ F2)";
+    if(!$("aDate").value){ $("aDate").value=ns.date; fillShiftSel(); $("aShift").value=ns.start; }
+    await loadAtt();
+  }
+}
+
+// ---------- Report (PNG 16:9) ----------
+function slotShift(d,t){ const h=+t.slice(0,2), c=slotCrew(d,t); if(c) return {date:c.date, starts:[c.start], crew:c};
+  if(h<8) return {date:addDays(d,-1), starts:["23:00"]};
+  if(h<16) return {date:d, starts:["07:00"]};
+  return {date:d, starts:h>=20?["19:00","15:00"]:["15:00"]}; }
+async function makeReport(d,t){
+  const r=rows.find(x=>x.rec_date===d&&x.rec_time===t); if(!r) return;
+  // ออกแบบให้อ่านได้บนมือถือโดยไม่ต้องซูม: ตัวอักษรใหญ่ ข้อมูลน้อยแต่ชัด
+  const W=1600,H=900,S=2, c=document.createElement("canvas"); c.width=W*S; c.height=H*S;
+  const g=c.getContext("2d"); g.scale(S,S);
+  const FONT='"Noto Sans Thai","Leelawadee UI","Tahoma",sans-serif';
+  const GOOD="#14864a", BAD="#c0392b", MUT="#5b6673", INK="#1d2430", IMP="#b7791f";
+  const txt=(s,x,y,size,col=INK,w="400",al="left",maxW)=>{ g.font=`${w} ${size}px ${FONT}`; g.fillStyle=col; g.textAlign=al; maxW?g.fillText(s,x,y,maxW):g.fillText(s,x,y); };
+  const box=(x,y,w,h,col,rad=18)=>{ g.fillStyle=col; g.beginPath(); g.roundRect(x,y,w,h,rad); g.fill(); };
+  const barH=(x,y,w,p,col)=>{ box(x,y,w,16,"#e3e8ee",8); if(p>0) box(x,y,Math.max(16,w*Math.min(1,p)),16,col,8); };
+  g.fillStyle="#eef1f4"; g.fillRect(0,0,W,H);
+  g.fillStyle="#0f3d26"; g.fillRect(0,0,W,110);
+  txt("⚡ ขายไฟ F2",40,74,52,"#fff","700");
+  const tm=teamOfShift(r.shift), crew=tm?{head:tm.head,name:"กะอื่น",people:tm.people}:slotCrew(d,t); txt(`${dmy(d).slice(0,5)}  รอบ ${t}${crew?"  ·  กะ"+crew.head:""}`,W-40,74,48,"#fff","700","right",1100);
+  // ตัวเลขสะสม
+  const dk=dayOf(r), byDay=totalsBy(dayOf), byMon=totalsBy(x=>dayOf(x).slice(0,7));
+  const dayV=(byDay[dk]||{}).mwh||0, monV=(byMon[dk.slice(0,7)]||{}).mwh||0;
+  let monDays=0; for(let x=SEASON_START;x<=dk;x=addDays(x,1)) if(x.startsWith(dk.slice(0,7))) monDays++;
+  const seaV=rows.filter(x=>inSeason(x)&&dayOf(x)<=dk&&ts(x)<=ts(r)).reduce((s,x)=>s+x.mwh,0);
+  const tgt=r.hrs?r.hrs*TARGET_HR:2*TARGET_HR, ok=r.mwh!=null&&r.mwh>=tgt-0.005, imp=Math.max(0,r.imp||0);
+  // 4 ช่องใหญ่
+  const TY=130, TH=340, TW=365, tx=i=>40+i*(TW+20);
+  const tile=(i,label,val,unit,col)=>{ box(tx(i),TY,TW,TH,"#fff"); txt(label,tx(i)+28,TY+58,36,MUT,"600","left",TW-56);
+    txt(val,tx(i)+28,TY+160,80,col,"700","left",TW-56); txt(unit,tx(i)+28,TY+210,34,MUT,"600"); };
+  tile(0,"รอบนี้ เฉลี่ย",f(r.mw,2),`MW / เป้า ${TARGET_HR}`,ok?GOOD:BAD);
+  barH(tx(0)+28,TY+246,TW-56,(r.mw||0)/TARGET_HR,ok?GOOD:BAD);
+  txt(imp>0?`รับเข้า ${f(imp,3)}`:"ไม่มีไฟรับเข้า",tx(0)+28,TY+312,32,imp>0?IMP:GOOD,"700","left",TW-56);
+  const pd=dayV/TARGET_DAY, mt=monDays*TARGET_DAY, pm=mt?monV/mt:0;
+  tile(1,`ยอดวัน ${dmy(dk).slice(0,5)}`,f(dayV,2),`MWh / เป้า ${TARGET_DAY}`,pd>=1?GOOD:INK);
+  barH(tx(1)+28,TY+246,TW-56,pd,pd>=1?GOOD:BAD); txt(`${f(pd*100,0)}%`,tx(1)+28,TY+312,40,pd>=1?GOOD:BAD,"700");
+  tile(2,`สะสมเดือน ${monthName(dk.slice(0,7))}`,f(monV,1),"MWh",INK);
+  txt(`${monDays} วัน`,tx(2)+28,TY+290,32,MUT,"600");
+  tile(3,"สะสมฤดูหีบ 26/27",f(seaV,1),"MWh",INK);
+  txt(`ตั้งแต่ ${dmy(SEASON_START).slice(0,5)}`,tx(3)+28,TY+290,32,MUT,"600");
+  // กราฟ MW รายชั่วโมง
+  const GY=490, GH=390, GW=800;
+  box(40,GY,GW,GH,"#fff"); txt(`MW รายชั่วโมง · เป้า ${TARGET_HR} MW`,64,GY+50,32,MUT,"600");
+  const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
+  const cx=56,cy=GY+GH-48,ch=240,cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
+  g.strokeStyle=BAD; g.setLineDash([10,8]); g.lineWidth=3; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+GW-32,ty); g.stroke(); g.setLineDash([]);
+  hrs.forEach((h,i)=>{ const x=cx+i*cw+3, bw=cw-6;
+    if(h){ const v=h.mw, hh=ch*Math.max(0,v)/maxV, good=+v.toFixed(2)>=TARGET_HR; box(x,cy-hh,bw,hh||3,good?GOOD:BAD,5);
+      if(i%2===1) txt(f(v,2),x+bw/2-cw/2,cy-hh-10,24,INK,"700","center"); }
+    if(i%4===0) txt(String(i).padStart(2,"0"),x+bw/2,cy+36,26,cur.has(i)?"#15803d":MUT,cur.has(i)?"700":"600","center"); });
+  // เช็คชื่อ: ครบ/ไม่ครบ ขาดใคร
+  const AX=860, AW=700; box(AX,GY,AW,GH,"#fff");
+  const ss=slotShift(d,t); let att=[];
+  if(tm){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by,shift_start").eq("att_date",ss.date); att=(data||[]).filter(a=>tm.ids.includes(String(a.emp_id))); }
+  else for(const s0 of ss.starts){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by").eq("att_date",ss.date).eq("shift_start",s0); if(data&&data.length){ att=data; break; } }
+  txt(`เช็คชื่อ ${crew?"กะ"+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):"กะนี้"}`,AX+26,GY+48,32,MUT,"600","left",AW-52);
+  const sched=crew?crew.people:[], col={"มา":GOOD,"สาย":IMP,"ลา":"#15803d","ขาด":BAD};
+  const list=sched.map(p=>{ const a=att.find(x=>String(x.emp_id)===String(p.id)); return {name:shortName(p.name).replace(/^พี่/,""),status:a?a.status:null}; });
+  att.filter(a=>!sched.some(p=>String(p.id)===String(a.emp_id))).forEach(a=>list.push({name:shortName(a.emp_name).replace(/^พี่/,""),status:a.status,extra:true}));
+  const pres=x=>x.status==="มา"||x.status==="สาย", nSched=sched.length, nPres=list.filter(x=>!x.extra&&pres(x)).length+list.filter(x=>x.extra&&pres(x)).length;
+  const missing=list.filter(x=>!x.extra&&!pres(x));
+  let head, hcol;
+  if(!att.length){ head="⏳ ยังไม่ได้เช็คชื่อ"; hcol=BAD; }
+  else if(!missing.length||nPres>=nSched){ head=`✅ ครบ ${nPres}/${nSched} คน`; hcol=GOOD; }
+  else { head=`❌ ไม่ครบ ${nPres}/${nSched} · ขาด ${missing.map(x=>x.name).join(", ")}`; hcol=BAD; }
+  box(AX+20,GY+68,AW-40,64,hcol==="#14864a"||hcol===GOOD?"#e8f6ee":"#fdecea",12);
+  txt(head,AX+40,GY+112,34,hcol,"700","left",AW-80);
+  const rowsA=list.slice(0,5);
+  rowsA.forEach((x,i)=>{ const y=GY+180+i*40;
+    txt((x.extra?"+ ":"")+x.name+(x.extra?" (แทน)":""),AX+40,y,30,INK,"600","left",400);
+    txt(x.status||"ยังไม่เช็ค",AX+AW-40,y,30,x.status?(col[x.status]||INK):MUT,"700","right"); });
+  if(list.length>5) txt(`+ อีก ${list.length-5} คน`,AX+40,GY+180+5*40,26,MUT,"600");
+  if(att.length&&att[0].checked_by) txt(`ผู้เช็ค: ${att[0].checked_by}`,AX+AW-40,GY+GH-16,22,MUT,"400","right");
+  txt(`ttan22444-netizen.github.io/power-sale/f2/ · ${new Date().toLocaleString("th-TH")}`,W/2,H-6,15,MUT,"400","center");
+  const blob=await new Promise(res=>c.toBlob(res,"image/png"));
+  const name=`ขายไฟF2_${d}_${t.replace(":","")}.png`;
+  lastReport={blob,name,url:URL.createObjectURL(blob)};
+  $("reportBox").innerHTML=`<img src="${lastReport.url}" alt="report">`+(window.__inApp?`<div class="alert bad" style="font-size:16px">⚠️ ใน LINE กดปุ่มบันทึกไม่ได้ — <b>กดค้างที่รูป</b> แล้วเลือก "บันทึกรูป" หรือกด 🌐 เปิดในเบราว์เซอร์ด้านบน</div>`:""); $("reportCard").style.display="";
+  download();
+}
+function download(){ if(!lastReport) return; const a=document.createElement("a"); a.href=lastReport.url; a.download=lastReport.name; document.body.appendChild(a); a.click(); a.remove(); }
+$("btnDl").onclick=download;
+const latestRow=()=>[...rows].reverse().find(r=>r.mwh!=null);
+function updLatestBtn(){ const r=latestRow(); $("btnLatest").textContent=r?`📥 ดาวน์โหลด Report ล่าสุด (${dmy(r.rec_date).slice(0,5)} ${r.rec_time})`:"📥 ยังไม่มี Report"; $("btnLatest").disabled=!r; }
+$("btnLatest").onclick=async()=>{ const b=$("btnLatest"); b.disabled=true; b.textContent="⏳ กำลังสร้าง Report ล่าสุด…";
+  try{ await refresh(); const r=latestRow(); if(r){ await makeReport(r.rec_date,r.rec_time); showReportBig(); } }
+  catch(e){ say("❌ สร้าง Report ไม่ได้: "+(e.message||e),"bad"); } updLatestBtn(); };
+$("btnShare").onclick=async()=>{ if(!lastReport) return; const file=new File([lastReport.blob],lastReport.name,{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})) { try{ await navigator.share({files:[file],title:"รายงานขายไฟ F2"}); }catch(e){} }
+  else download(); };
+
+// ---------- start ----------
+
+// ---------- นำเข้าไฟล์ SCADA (52A Daily Report .xlsx / Measuring Data Log .csv) ----------
+let impRows=[];
+const loadXLSX=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement("script");
+  sc.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; sc.onload=ok; sc.onerror=()=>no(new Error("โหลดตัวอ่าน Excel ไม่ได้ (เช็คเน็ต)")); document.head.appendChild(sc); });
+const p2=n=>String(n).padStart(2,"0");
+function serialToDT(v){ const m=Math.round(v*1440), d=new Date(Date.UTC(1899,11,30)+Math.floor(m/1440)*864e5);
+  return {date:`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`, time:`${p2(Math.floor(m%1440/60))}:${p2(m%60)}`}; }
+const numv=v=>typeof v==="number"?v:parseFloat(String(v??"").replace(/,/g,""));
+function extractPoints(aoa,name){
+  const out=[], hi=aoa.findIndex(r=>r&&r.includes("kWH-")&&r.includes("kWH+"));
+  if(hi>=0){ // Measuring Data Log: Hour "[12-10] 07:10"
+    const H=aoa[hi], ih=H.indexOf("Hour"), im=H.indexOf("kWH-"), ip=H.indexOf("kWH+"), now=new Date();
+    for(const r of aoa.slice(hi+1)){ const m=String(r[ih]??"").match(/(\d{1,2})-(\d{1,2})\]?\s*(\d{1,2}):(\d{2})/); if(!m) continue;
+      let y=now.getFullYear(); if(+m[1]>now.getMonth()+2) y--;
+      out.push({date:`${y}-${p2(m[1])}-${p2(m[2])}`, time:`${p2(m[3])}:${m[4]}`, minus:numv(r[im]), plus:numv(r[ip]), fmt:"Measuring Data Log"}); }
+    return out;
+  }
+  const ti=aoa.findIndex(r=>r&&String(r[0]).trim()==="Time");
+  if(ti<0) throw new Error(name+": ไม่ใช่ไฟล์ 52A Report หรือ Measuring Data Log");
+  const H=aoa[ti].map(x=>String(x??"")), en=H.map((x,i)=>/energy/i.test(x)?i:-1).filter(i=>i>=0);
+  if(en.length<2) throw new Error(name+": ไม่พบคอลัมน์ Energy (kWH) 2 คอลัมน์");
+  const [iP,iM]=en; let first=null;
+  for(const r of aoa.slice(ti+1)){
+    if(typeof r[0]==="number"){ const x=serialToDT(r[0]); first=first||x; out.push({...x, minus:numv(r[iM]), plus:numv(r[iP]), fmt:"52A Daily Report"}); }
+    const pi=r.indexOf("Previous"); if(pi>=0&&first) out.push({date:first.date,time:"00:00",minus:numv(r[pi+2]),plus:numv(r[pi+1]),fmt:"52A Daily Report"});
+  }
+  return out;
+}
+$("btnImp").onclick=()=>$("fImp").click();
+$("fImp").onchange=async e=>{
+  const files=[...e.target.files]; e.target.value=""; if(!files.length) return;
+  const box=$("impBox"); box.innerHTML=`<div class="alert info">⏳ กำลังอ่านไฟล์…</div>`;
+  try{
+    await loadXLSX(); await loadAll();
+    const pts={};
+    for(const fl of files){ const wb=XLSX.read(await fl.arrayBuffer(),{type:"array"}); let got=0;
+      for(const sn of wb.SheetNames){ const aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null}); if(!aoa.length) continue;
+        let p; try{ p=extractPoints(aoa,fl.name); }catch(err){ if(wb.SheetNames.length===1) throw err; continue; }
+        for(const x of p){ if(!Number.isFinite(x.minus)||!Number.isFinite(x.plus)) continue; const k=x.date+" "+x.time;
+          if(pts[k]&&(pts[k].minus!==x.minus||pts[k].plus!==x.plus)) throw new Error(`ไฟล์ขัดกันที่ ${k}: ${pts[k].minus} vs ${x.minus}`);
+          pts[k]={...x,file:fl.name}; got++; } }
+      if(!got) throw new Error(fl.name+": ไม่พบข้อมูล");
+    }
+    const ex=Object.fromEntries(rows.map(r=>[r.rec_date+" "+r.rec_time,r]));
+    const cand=Object.values(pts).filter(x=>+x.time.slice(3)===0&&+x.time.slice(0,2)%2===0);
+    // รวมกับข้อมูลเดิมเพื่อตรวจต่อเนื่อง
+    const merged=[...rows.map(r=>({date:r.rec_date,time:r.rec_time,minus:+r.meter_kwh,plus:r.kwh_import!=null?+r.kwh_import:null,old:r})),
+      ...cand.filter(x=>!ex[x.date+" "+x.time])].sort((a,b)=>tsOf(a.date,a.time)-tsOf(b.date,b.time));
+    impRows=[];
+    for(const x of cand.sort((a,b)=>tsOf(a.date,a.time)-tsOf(b.date,b.time))){
+      const k=x.date+" "+x.time, o=ex[k], it={...x,status:"new",msg:""};
+      if(o){ const same=+o.meter_kwh===x.minus&&(o.kwh_import==null||+o.kwh_import===x.plus); it.status=same?"same":"diff";
+        it.msg=same?"มีแล้ว ตรงกัน":`มีแล้ว ค่าไม่ตรง (เดิม ${(+o.meter_kwh).toLocaleString()})`; }
+      else{ const i=merged.findIndex(m=>m.date===x.date&&m.time===x.time), pv=i>0?merged[i-1]:null;
+        if(pv){ const h=(tsOf(x.date,x.time)-tsOf(pv.date,pv.time))/3.6e6; it.mwh=(x.minus-pv.minus)/1000; it.mw=it.mwh/h;
+          it.imp=pv.plus!=null?(x.plus-pv.plus):0;
+          if(it.mwh<0||it.imp<0){ it.status="bad"; it.msg="ตัวเลขลดลงจากรอบก่อน"; }
+          else if(it.mw>MAX_MW*1.2){ it.status="bad"; it.msg=`เฉลี่ย ${f(it.mw,2)} MW เกิน ${MAX_MW}`; } } }
+      impRows.push(it);
+    }
+    renderImp();
+  }catch(err){ box.innerHTML=`<div class="alert bad">❌ ${esc(err.message||err)}</div>`; }
+};
+function renderImp(){
+  const nNew=impRows.filter(x=>x.status==="new").length, opt=REASONS.map(r=>`<option>${esc(r)}</option>`).join("");
+  $("impBox").innerHTML=`<div class="alert ${nNew?'info':'ok'}">พบ ${impRows.length} รอบ (ทุก 2 ชม.) · ใหม่ ${nNew} รอบ${impRows.some(x=>x.status==="new"&&x.imp>0)?`<br>⚠️ มี ${impRows.filter(x=>x.status==="new"&&x.imp>0).length} รอบที่มีไฟรับเข้า — เลื่อนตารางไปขวาแล้วเลือกเหตุผล`:""}${impRows.some(x=>x.status==="diff")?" · ⚠️ มีรอบที่ค่าไม่ตรงกับที่บันทึกไว้ (ไม่แทนที่ — แก้ด้วย ✏️)":""}</div>
+  <div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>วันที่</th><th>เวลา</th><th class="num">kWH-</th><th class="num">ขาย MWh</th><th class="num">MW</th><th class="num">รับเข้า kWh</th><th>สถานะ / เหตุผลรับเข้า</th></tr></thead><tbody>
+  ${impRows.map((x,i)=>`<tr><td>${x.date.slice(8)}/${x.date.slice(5,7)}</td><td>${x.time}</td><td class="num">${x.minus.toLocaleString()}</td>
+    <td class="num">${f(x.mwh,3)}</td><td class="num ${x.mw!=null?(+x.mw.toFixed(2)>=TARGET_HR?'good':'low'):''}">${f(x.mw,2)}</td><td class="num ${x.imp>0?'imp':''}">${x.imp!=null?x.imp.toLocaleString():"–"}</td>
+    <td>${x.status==="new"?(x.imp>0?`<select data-ir="${i}"><option value="">— เลือกเหตุผล —</option>${opt}</select> <input data-it="${i}" placeholder="รายละเอียด" style="max-width:140px">`:"🆕 ใหม่")
+      :x.status==="same"?"✅ "+x.msg:x.status==="diff"?"⚠️ "+esc(x.msg):"❌ "+esc(x.msg)}</td></tr>`).join("")}
+  </tbody></table></div>
+  <div class="row"><button class="pri" id="btnImpSave" ${nNew?"":"disabled"}>💾 บันทึก ${nNew} รอบใหม่</button><button id="btnImpClear">ปิด</button></div><div id="impMsg"></div>`;
+  $("btnImpClear").onclick=()=>{ impRows=[]; $("impBox").innerHTML=""; };
+  $("btnImpSave").onclick=saveImp;
+}
+async function saveImp(){
+  const add=impRows.map((x,i)=>[x,i]).filter(([x])=>x.status==="new"), recs=[];
+  for(const [x,i] of add){
+    let reason=null;
+    if(x.imp>0){ const r=document.querySelector(`[data-ir="${i}"]`).value, t=document.querySelector(`[data-it="${i}"]`).value.trim();
+      if(!r||(r==="อื่นๆ"&&!t)){ $("impMsg").innerHTML=`<div class="alert bad">❌ เลือกเหตุผลรับเข้าให้รอบ ${dmy(x.date)} ${x.time}</div>`; return; }
+      reason=r==="อื่นๆ"?t:r+(t?" — "+t:""); }
+    recs.push({rec_date:x.date,rec_time:x.time,shift:shiftOf(x.time,x.date),meter_kwh:x.minus,kwh_import:x.plus,import_reason:reason,images:[],
+      ai_read:{source:"file",format:x.fmt,file:x.file,imported_at:new Date().toISOString()},updated_at:new Date().toISOString()});
+  }
+  $("btnImpSave").disabled=true; $("impMsg").innerHTML=`<div class="alert info">⏳ กำลังบันทึก ${recs.length} รอบ…</div>`;
+  const {error}=await sb.from(TABLE).insert(recs);
+  if(error){ $("impMsg").innerHTML=`<div class="alert bad">❌ ${esc(error.code==="23505"?"มีบางรอบบันทึกไปแล้ว — เลือกไฟล์ใหม่อีกครั้ง":error.message)}</div>`; $("btnImpSave").disabled=false; return; }
+  impRows=[]; $("impBox").innerHTML=`<div class="alert ok">✅ นำเข้าแล้ว ${recs.length} รอบ (${dmy(recs[0].rec_date)} ${recs[0].rec_time} → ${dmy(recs.at(-1).rec_date)} ${recs.at(-1).rec_time})</div>`;
+  await refresh();
+}
+async function refresh(){
+  try{ await loadAll(); }catch(e){ $("tbody").innerHTML=`<tr><td colspan="8">โหลดไม่ได้: ${esc(e.message)}</td></tr>`; return; }
+  renderDay(); updLatestBtn(); if($("tab-sum").classList.contains("on")) renderSummary();
+}
+if(window.__inApp){ $("inAppWarn").style.display="";
+  const clean=location.origin+location.pathname;
+  $("btnOpenExt").onclick=()=>{ location.href=clean+"?openExternalBrowser=1&t="+Date.now(); };
+  $("btnCopyLink").onclick=async()=>{ try{ await navigator.clipboard.writeText(clean); $("btnCopyLink").textContent="✅ คัดลอกแล้ว — ไปวางใน Chrome/Safari"; }catch(_){ prompt("คัดลอกลิงก์นี้ไปเปิดใน Chrome/Safari",clean); } }; }
+$("vDate").value=today(); resetForm(); refresh(); placeAttCard();
+setInterval(()=>{ if(!editingId && !photo && $("tab-log").classList.contains("on")) refresh(); },60000);
+</script>
+</body>
+</html>
