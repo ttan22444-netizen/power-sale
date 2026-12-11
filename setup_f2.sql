@@ -1,0 +1,17 @@
+-- เว็บขายไฟ โรงงาน 2 — ตารางแยกจาก F3 (โครงสร้างเหมือนกันทุกช่อง)
+-- วางใน Supabase > SQL Editor แล้วกด Run (ครั้งเดียว)
+create table if not exists public.power_sale_f2 (like public.power_sale including all);
+create table if not exists public.attendance_f2 (like public.attendance including all);
+
+-- สิทธิ์: ใครมีลิงค์ อ่าน/เพิ่ม/แก้ไขได้ — ลบไม่ได้
+alter table public.power_sale_f2 enable row level security;
+create policy "ps2_read"   on public.power_sale_f2 for select to anon using (true);
+create policy "ps2_insert" on public.power_sale_f2 for insert to anon with check (true);
+create policy "ps2_update" on public.power_sale_f2 for update to anon using (true) with check (true);
+
+alter table public.attendance_f2 enable row level security;
+create policy "att2_read"   on public.attendance_f2 for select to anon using (true);
+create policy "att2_insert" on public.attendance_f2 for insert to anon with check (true);
+create policy "att2_update" on public.attendance_f2 for update to anon using (true) with check (true);
+
+-- รูป F2 เก็บใน bucket เดิม power-sale โฟลเดอร์ f2/ (ใช้สิทธิ์เดิม)
