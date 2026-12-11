@@ -710,7 +710,7 @@ function renderSummary(){
       <td class="num ${p>=100?'good':'low'}">${f(p,0)}%</td><td><div class="bar"><i class="${p<100?'low':''}" style="width:${Math.min(100,p)}%"></i></div></td>
       <td class="num">${f(acc,2)}</td><td class="num ${im>0?'imp':''}">${f(im,3)}</td></tr>`; }).join("") || `<tr><td colspan="6">ไม่มีข้อมูล</td></tr>`;
   const imps=rows.filter(r=>inSeason(r)&&r.imp>0).reverse();
-  $("impBody").innerHTML = imps.map(r=>`<tr><td>${dmy(r.rec_date)}</td><td>${esc(r.rec_time)}</td><td class="num imp">${f(r.imp,3)}</td><td>${esc(r.import_reason||'-')}</td></tr>`).join("") || `<tr><td colspan="4">ไม่มีไฟรับเข้า 👍</td></tr>`;
+  $("impBody").innerHTML = imps.map(r=>`<tr><td>${dmy(r.rec_date)}</td><td>${esc(r.rec_time)}</td><td class="num imp">${f(r.imp,3)}</td><td>${esc(r.import_reason||'-')}</td></tr>`).join("") || `<tr><td colspan="4">${METERS?"–":"ไม่มีไฟรับเข้า 👍"}</td></tr>`;
 }
 $("sumMonth").onchange=renderSummary;
 
@@ -830,7 +830,7 @@ async function makeReport(d,t){
     txt(val,tx(i)+28,TY+160,80,col,"700","left",TW-56); txt(unit,tx(i)+28,TY+210,34,MUT,"600"); };
   tile(0,"รอบนี้ เฉลี่ย",f(r.mw,2),`MW / เป้า ${TARGET_HR}`,ok?GOOD:BAD);
   barH(tx(0)+28,TY+246,TW-56,(r.mw||0)/TARGET_HR,ok?GOOD:BAD);
-  txt(imp>0?`รับเข้า ${f(imp,3)}`:"ไม่มีไฟรับเข้า",tx(0)+28,TY+312,32,imp>0?IMP:GOOD,"700","left",TW-56);
+  if(imp>0||!METERS) txt(imp>0?`รับเข้า ${f(imp,3)}`:"ไม่มีไฟรับเข้า",tx(0)+28,TY+312,32,imp>0?IMP:GOOD,"700","left",TW-56);
   const pd=dayV/TARGET_DAY, mt=monDays*TARGET_DAY, pm=mt?monV/mt:0;
   tile(1,`ยอดวัน ${dmy(dk).slice(0,5)}`,f(dayV,2),`MWh / เป้า ${TARGET_DAY}`,pd>=1?GOOD:INK);
   barH(tx(1)+28,TY+246,TW-56,pd,pd>=1?GOOD:BAD); txt(`${f(pd*100,0)}%`,tx(1)+28,TY+312,40,pd>=1?GOOD:BAD,"700");
