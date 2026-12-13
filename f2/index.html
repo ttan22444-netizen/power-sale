@@ -614,7 +614,7 @@ function evalStg(){
   const bad=[["STG1",s1],["STG2",s2]].filter(([n,v])=>v<0||v>25000);
   if(bad.length){ show(`❌ ${bad.map(x=>x[0]+" "+x[1].toLocaleString()+" kW").join(", ")} ผิดปกติ (ใส่เป็น kW เช่น 13231.3) — ตรวจอีกครั้ง`,"bad"); return checkSave(); }
   stg={stg1:s1,stg2:s2,mill};
-  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ลูกหีบ ${f(mill,0)} rpm${millWarn}`,millWarn?"bad":"ok");
+  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ${mill===0?"ลูกหีบ: หยุดหีบ (0 rpm)":"ลูกหีบ "+f(mill,0)+" rpm"}${millWarn}`,millWarn?"bad":"ok");
   checkSave();
 }
 ["fStg1","fStg2","fMill"].forEach(id=>$(id).addEventListener("input",evalStg));
@@ -777,7 +777,7 @@ function renderDay(){
     const tgt=r.hrs?r.hrs*TARGET_HR:null, cls=r.mwh==null?'':(r.mwh>=tgt?'good':'low');
     return `<tr><td>${r.rec_date!==d?"24:00":esc(r.rec_time)}</td><td class="num">${f(r.meter_mwh,3)}</td>
       <td class="num ${cls}">${f(r.mwh,3)}</td><td class="num ${cls}">${f(r.mw,2)}</td>
-      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm!=null?f(+r.mill_rpm,0):"-"}</td>`}<td>${esc(r.import_reason||'')}</td>
+      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm==null?"-":+r.mill_rpm===0?"หยุดหีบ":f(+r.mill_rpm,0)}</td>`}<td>${esc(r.import_reason||'')}</td>
       <td>${(r.images||[]).map(u=>`<img src="${esc(u)}" data-v="${esc(u)}">`).join("")}</td>
       <td><button data-e="${r.id}" title="แก้ไข">✏️</button> <button data-rp="${r.id}" title="Report">📄</button></td></tr>`; }).join("")
     : `<tr><td colspan="8">ยังไม่มีข้อมูลวันนี้</td></tr>`;
@@ -961,7 +961,7 @@ async function makeReport(d,t){
   box(40,GY,GW,GH,"#fff"); txt(`MW รายชั่วโมง · เป้า ${TARGET_HR} MW`,64,GY+50,32,MUT,"600");
   if(!METERS && (r.stg1_mw!=null||r.stg2_mw!=null||r.mill_rpm!=null)){
     txt(`STG1 ${f(r.stg1_mw,2)} · STG2 ${f(r.stg2_mw,2)} MW`,40+GW-24,GY+46,28,INK,"700","right",360);
-    txt(`ลูกหีบ ${r.mill_rpm!=null?f(+r.mill_rpm,0):"-"} rpm`,40+GW-24,GY+82,26,MUT,"600","right",360); }
+    txt((r.mill_rpm!=null&&+r.mill_rpm===0?"ลูกหีบ: หยุดหีบ (0 rpm)":`ลูกหีบ ${r.mill_rpm!=null?f(+r.mill_rpm,0):"-"} rpm`),40+GW-24,GY+82,26,MUT,"600","right",360); }
   const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
   const cx=56,cy=GY+GH-48,ch=240,cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
   g.strokeStyle=BAD; g.setLineDash([10,8]); g.lineWidth=3; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+GW-32,ty); g.stroke(); g.setLineDash([]);
