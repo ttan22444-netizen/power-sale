@@ -935,7 +935,11 @@ async function makeReport(d,t){
   const g=c.getContext("2d"); g.scale(S,S);
   const FONT='"Noto Sans Thai","Leelawadee UI","Tahoma",sans-serif';
   const GOOD="#14864a", BAD="#c0392b", MUT="#5b6673", INK="#1d2430", IMP="#b7791f";
-  const txt=(s,x,y,size,col=INK,w="400",al="left",maxW)=>{ g.font=`${w} ${size}px ${FONT}`; g.fillStyle=col; g.textAlign=al; maxW?g.fillText(s,x,y,maxW):g.fillText(s,x,y); };
+  // จัดชิดขวา/กลางด้วยการวัดความกว้างเอง (บางเบราว์เซอร์มือถือไม่สน textAlign → ข้อความตกขอบ)
+  const txt=(s,x,y,size,col=INK,w="400",al="left",maxW)=>{ s=String(s); g.font=`${w} ${size}px ${FONT}`; g.fillStyle=col; g.textAlign="left"; g.direction="ltr";
+    let tw=g.measureText(s).width; if(maxW&&tw>maxW) tw=maxW;
+    const x0= al==="right" ? x-tw : al==="center" ? x-tw/2 : x;
+    maxW?g.fillText(s,x0,y,maxW):g.fillText(s,x0,y); };
   const box=(x,y,w,h,col,rad=18)=>{ g.fillStyle=col; g.beginPath(); g.roundRect(x,y,w,h,rad); g.fill(); };
   const barH=(x,y,w,p,col)=>{ box(x,y,w,16,"#e3e8ee",8); if(p>0) box(x,y,Math.max(16,w*Math.min(1,p)),16,col,8); };
   g.fillStyle="#eef1f4"; g.fillRect(0,0,W,H);
