@@ -602,6 +602,10 @@ function evalStg(){
   const s1=decIn("fStg1"), s2=decIn("fStg2"), mill=decIn("fMill"), box=$("stgCalc");
   const show=(t,c)=>{ box.innerHTML=t?`<div class="alert ${c}">${t}</div>`:""; };
   const needPhoto=!editingId && !photo2;
+  // รอบย้อนหลัง (เกิน 3 ชม.) ค่า STG/ลูกหีบของเวลานั้นหาไม่ได้แล้ว → ไม่บังคับ
+  const tSlot=tsOf($("fDate").value,$("fTime").value), backfill=!editingId && tSlot<Date.now()-3*3.6e6;
+  if(backfill && !photo2 && [s1,s2,mill].every(v=>!Number.isFinite(v)) && ["fStg1","fStg2","fMill"].every(id=>!$(id).value.trim())){
+    stg={}; show("📝 รอบย้อนหลัง — ไม่ต้องใส่ STG / รอบลูกหีบ (ข้ามขั้นนี้ได้เลย)","info"); return checkSave(); }
   if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ Generator ด้วย)":""}`,"info"); return checkSave(); }
   if(needPhoto){ show("📷 ถ่ายรูปจอ Generator ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
   if(mill>1500){ show("❌ รอบลูกหีบ "+mill+" rpm สูงผิดปกติ (ปกติ 500–1000) — ตรวจอีกครั้ง","bad"); return checkSave(); }
@@ -737,7 +741,7 @@ $("btnSave").onclick=async()=>{
       row.images=[sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl];
       row.meter_kwh=ai.minus; row.kwh_import=ai.plus; row.ai_read=ai.raw;
     }
-    if(STG && stg){ row.stg1_kwh=stg.stg1; row.stg2_kwh=stg.stg2; row.mill_rpm=stg.mill;
+    if(STG && stg && stg.stg1!=null){ row.stg1_kwh=stg.stg1; row.stg2_kwh=stg.stg2; row.mill_rpm=stg.mill;
       if(photo2){ const p2=`${row.rec_date}/${row.rec_time.replace(":","")}-stg-${Date.now()}.jpg`;
         const {error:e2}=await sb.storage.from(BUCKET).upload(p2,photo2.blob,{contentType:"image/jpeg"}); if(e2) throw e2;
         const u2=sb.storage.from(BUCKET).getPublicUrl(p2).data.publicUrl;
