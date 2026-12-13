@@ -934,7 +934,7 @@ async function makeReport(d,t){
   const barH=(x,y,w,p,col)=>{ box(x,y,w,16,"#e3e8ee",8); if(p>0) box(x,y,Math.max(16,w*Math.min(1,p)),16,col,8); };
   g.fillStyle="#eef1f4"; g.fillRect(0,0,W,H);
   g.fillStyle="#0d2a4a"; g.fillRect(0,0,W,110);
-  txt("⚡ ขายไฟ F3",40,74,52,"#fff","700");
+  txt("KPPP · รายงานจำหน่ายไฟฟ้า F3",40,74,46,"#fff","700","left",780);
   const tm=teamOfShift(r.shift), crew=tm?{head:tm.head,name:"กะอื่น",people:tm.people}:slotCrew(d,t); txt(`${dmy(d).slice(0,5)}  รอบ ${t}${crew?"  ·  ทีม "+crew.head+" ("+crew.name.replace(/\s*\(.*$/,"")+")":""}`,W-40,74,48,"#fff","700","right",1100);
   // ตัวเลขสะสม
   const dk=dayOf(r), byDay=totalsBy(dayOf), byMon=totalsBy(x=>dayOf(x).slice(0,7));
