@@ -943,27 +943,34 @@ async function makeReport(d,t){
   const seaV=rows.filter(x=>inSeason(x)&&dayOf(x)<=dk&&ts(x)<=ts(r)).reduce((s,x)=>s+x.mwh,0);
   const tgt=r.hrs?r.hrs*TARGET_HR:STEP_H*TARGET_HR, ok=r.mwh!=null&&r.mwh>=tgt-0.005, imp=Math.max(0,r.imp||0);
   // 4 ช่องใหญ่
-  const TY=130, TH=340, TW=365, tx=i=>40+i*(TW+20);
-  const tile=(i,label,val,unit,col)=>{ box(tx(i),TY,TW,TH,"#fff"); txt(label,tx(i)+28,TY+58,36,MUT,"600","left",TW-56);
-    txt(val,tx(i)+28,TY+160,80,col,"700","left",TW-56); txt(unit,tx(i)+28,TY+210,34,MUT,"600"); };
+  const CMP=!METERS, Y=(a,b)=>CMP?b:a, TY=130, TH=Y(340,290), TW=365, tx=i=>40+i*(TW+20);
+  const tile=(i,label,val,unit,col)=>{ box(tx(i),TY,TW,TH,"#fff"); txt(label,tx(i)+28,Y(TY+58,TY+52),36,MUT,"600","left",TW-56);
+    txt(val,tx(i)+28,Y(TY+160,TY+140),Y(80,72),col,"700","left",TW-56); txt(unit,tx(i)+28,Y(TY+210,TY+184),34,MUT,"600"); };
   tile(0,"รอบนี้ เฉลี่ย",f(r.mw,2),`MW / เป้า ${TARGET_HR}`,ok?GOOD:BAD);
-  barH(tx(0)+28,TY+246,TW-56,(r.mw||0)/TARGET_HR,ok?GOOD:BAD);
-  if(imp>0||!METERS) txt(imp>0?`รับเข้า ${f(imp,3)}`:"ไม่มีไฟรับเข้า",tx(0)+28,TY+312,32,imp>0?IMP:GOOD,"700","left",TW-56);
+  barH(tx(0)+28,Y(TY+246,TY+208),TW-56,(r.mw||0)/TARGET_HR,ok?GOOD:BAD);
+  if(imp>0||!METERS) txt(imp>0?`รับเข้า ${f(imp,3)}`:"ไม่มีไฟรับเข้า",tx(0)+28,Y(TY+312,TY+266),32,imp>0?IMP:GOOD,"700","left",TW-56);
   const pd=dayV/TARGET_DAY, mt=monDays*TARGET_DAY, pm=mt?monV/mt:0;
   tile(1,`ยอดวัน ${dmy(dk).slice(0,5)}`,f(dayV,2),`MWh / เป้า ${TARGET_DAY}`,pd>=1?GOOD:INK);
-  barH(tx(1)+28,TY+246,TW-56,pd,pd>=1?GOOD:BAD); txt(`${f(pd*100,0)}%`,tx(1)+28,TY+312,40,pd>=1?GOOD:BAD,"700");
+  barH(tx(1)+28,Y(TY+246,TY+208),TW-56,pd,pd>=1?GOOD:BAD); txt(`${f(pd*100,0)}%`,tx(1)+28,Y(TY+312,TY+268),40,pd>=1?GOOD:BAD,"700");
   tile(2,`สะสมเดือน ${monthName(dk.slice(0,7))}`,f(monV,1),"MWh",INK);
-  txt(`${monDays} วัน`,tx(2)+28,TY+290,32,MUT,"600");
+  txt(`${monDays} วัน`,tx(2)+28,Y(TY+290,TY+258),32,MUT,"600");
   tile(3,"สะสมฤดูหีบ 26/27",f(seaV,1),"MWh",INK);
-  txt(`ตั้งแต่ ${dmy(SEASON_START).slice(0,5)}`,tx(3)+28,TY+290,32,MUT,"600");
+  txt(`ตั้งแต่ ${dmy(SEASON_START).slice(0,5)}`,tx(3)+28,Y(TY+290,TY+258),32,MUT,"600");
   // กราฟ MW รายชั่วโมง
-  const GY=490, GH=390, GW=800;
+  const GY=Y(490,528), GH=Y(390,352), GW=800;
   box(40,GY,GW,GH,"#fff"); txt(`MW รายชั่วโมง · เป้า ${TARGET_HR} MW`,64,GY+50,32,MUT,"600");
-  if(!METERS && (r.stg1_mw!=null||r.stg2_mw!=null||r.mill_rpm!=null)){
-    txt(`STG1 ${f(r.stg1_mw,2)} · STG2 ${f(r.stg2_mw,2)} MW`,40+GW-24,GY+46,28,INK,"700","right",360);
-    txt((r.mill_rpm!=null&&+r.mill_rpm===0?"ลูกหีบ: หยุดหีบ (0 rpm)":`ลูกหีบ ${r.mill_rpm!=null?f(+r.mill_rpm,0):"-"} rpm`),40+GW-24,GY+82,26,MUT,"600","right",360); }
+  if(CMP){ // แถบ STG1 / STG2 / รวม / รอบลูกหีบ
+    const BY=TY+TH+16, BH=GY-16-BY, segW=(W-80)/4; box(40,BY,W-80,BH,"#fff");
+    const mill=r.mill_rpm!=null?+r.mill_rpm:null, tot=(r.stg1_mw!=null||r.stg2_mw!=null)?(r.stg1_mw||0)+(r.stg2_mw||0):null;
+    const seg=[["⚡ STG1",r.stg1_mw!=null?f(r.stg1_mw,2):"–","MW",INK],["⚡ STG2",r.stg2_mw!=null?f(r.stg2_mw,2):"–","MW",INK],["รวม STG",tot!=null?f(tot,2):"–","MW","#15803d"],
+      ["⚙️ ลูกหีบ",mill==null?"–":mill===0?"หยุดหีบ":f(mill,0),mill==null||mill===0?"":"rpm",mill===0?BAD:(mill!=null&&(mill<500||mill>1000)?IMP:INK)]];
+    seg.forEach(([lb,v,u,c],i)=>{ const x=40+i*segW, my=BY+BH/2+14;
+      if(i) { g.fillStyle="#e3e8ee"; g.fillRect(x,BY+14,2,BH-28); }
+      txt(lb,x+24,my,26,MUT,"600");
+      txt(v,x+segW-24-(u?(g.font=`600 24px ${FONT}`,g.measureText(" "+u).width):0),my+2,44,c,"700","right");
+      if(u) txt(u,x+segW-24,my,24,MUT,"600","right"); }); }
   const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
-  const cx=56,cy=GY+GH-48,ch=240,cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
+  const cx=56,cy=GY+GH-48,ch=Y(240,210),cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
   g.strokeStyle=BAD; g.setLineDash([10,8]); g.lineWidth=3; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+GW-32,ty); g.stroke(); g.setLineDash([]);
   hrs.forEach((h,i)=>{ const x=cx+i*cw+3, bw=cw-6;
     if(h){ const v=h.mw, hh=ch*Math.max(0,v)/maxV, good=+v.toFixed(2)>=TARGET_HR; box(x,cy-hh,bw,hh||3,good?GOOD:BAD,5);
@@ -986,11 +993,11 @@ async function makeReport(d,t){
   else { head=`❌ ไม่ครบ ${nPres}/${nSched} · ${missing.length===1?"ขาด "+missing[0].name:"ขาด "+missing.length+" คน"}`; hcol=BAD; }
   box(AX+20,GY+68,AW-40,64,hcol==="#14864a"||hcol===GOOD?"#e8f6ee":"#fdecea",12);
   txt(head,AX+40,GY+112,34,hcol,"700","left",AW-80);
-  const rowsA=list.slice(0,5);
-  rowsA.forEach((x,i)=>{ const y=GY+180+i*40;
+  const NR=CMP&&list.length>5?4:5, rowsA=list.slice(0,NR);
+  rowsA.forEach((x,i)=>{ const y=GY+Y(180,172)+i*Y(40,36);
     txt((x.extra?"+ ":"")+x.name+(x.extra?" (แทน)":""),AX+40,y,28,INK,"600","left",480);
     txt(x.status||"ยังไม่เช็ค",AX+AW-40,y,30,x.status?(col[x.status]||INK):MUT,"700","right"); });
-  if(list.length>5) txt(`+ อีก ${list.length-5} คน`,AX+40,GY+180+5*40,26,MUT,"600");
+  if(list.length>NR) txt(`+ อีก ${list.length-NR} คน`,AX+40,GY+Y(180,172)+NR*Y(40,36),26,MUT,"600");
   if(att.length&&att[0].checked_by) txt(`ผู้เช็ค: ${att[0].checked_by}`,AX+AW-40,GY+GH-16,22,MUT,"400","right");
   txt(`ttan22444-netizen.github.io/power-sale/f2/ · ${new Date().toLocaleString("th-TH")}`,W/2,H-6,15,MUT,"400","center");
   const blob=await new Promise(res=>c.toBlob(res,"image/png"));
