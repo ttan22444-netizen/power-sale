@@ -743,13 +743,18 @@ $("btnSave").onclick=async()=>{
         const u2=sb.storage.from(BUCKET).getPublicUrl(p2).data.publicUrl;
         row.images=[...(row.images||(editRow?.images||[]).slice(0,1)),u2]; } }
     const {error}=editingId ? await sb.from(TABLE).update(row).eq("id",editingId) : await sb.from(TABLE).insert(row);
-    if(error){ if(error.code==="23505") throw new Error("รอบ "+row.rec_time+" ของวันนี้บันทึกไปแล้ว — กด ✏️ ที่รายการเดิมเพื่อแก้"); throw error; }
+    if(error){ if(error.code==="23505"){ await refresh(); const e=new Error("รอบ "+row.rec_time+" ของวันนี้บันทึกไปแล้ว — ถ้าข้อมูลนี้ถูกต้องกว่า กดปุ่มแทนที่ด้านล่าง"); e.dup=rows.find(x=>!x.manual&&x.rec_date===row.rec_date&&x.rec_time===row.rec_time); throw e; } throw error; }
     const d=row.rec_date, t=row.rec_time;
     resetForm(); $("vDate").value=dayOf(row); await refresh();
     say("✅ บันทึกแล้ว · กำลังสร้าง Report…","ok");
     await makeReport(d,t);
     say("✅ บันทึกแล้ว · Report ถูกบันทึกลงเครื่อง (ถ้าไม่ขึ้น กดปุ่ม 📥 ด้านล่าง)","ok");
-  }catch(err){ say("❌ "+(err.message||err),"bad"); checkSave(); }
+  }catch(err){ say("❌ "+(err.message||err),"bad"); checkSave();
+    if(err.dup){ const b=document.createElement("button"); b.className="pri"; b.style.marginTop="8px";
+      b.textContent=`🔁 แทนที่รายการเดิม รอบ ${err.dup.rec_time} ด้วยข้อมูลนี้`;
+      b.onclick=()=>{ editingId=err.dup.id; editRow=err.dup; say(""); $("btnSave").disabled=false; $("btnSave").click(); };
+      $("msg").appendChild(document.createElement("br")); $("msg").appendChild(b); }
+  }
 };
 $("btnCancel").onclick=()=>{ resetForm(); say(""); };
 
