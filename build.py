@@ -16,7 +16,7 @@ put(s, d/'roster.json', d/'index.html')
 
 # ---- F2 ----
 F2 = [  # (หา, แทน, จำนวนที่ต้องเจอ)
-    ('const RPT_TITLE="KPPP · รายงานไฟฟ้า โรงงาน 3", RPT_BG="#1d4ed8"', 'const RPT_TITLE="KSP · รายงานไฟฟ้า โรงงาน 2", RPT_BG="#047857"', 1),
+    ('const RPT_TITLE="KPPP · รายงานไฟฟ้าผลิต โรงงาน 3", RPT_BG="#1d4ed8"', 'const RPT_TITLE="KSP · รายงานไฟฟ้าผลิต โรงงาน 2", RPT_BG="#047857"', 1),
     ('ขายไฟ F3', 'ขายไฟ F2', None),
     ('ตามตารางกะ F3', 'ตามตารางกะ F2', None),
     ('โรงงาน 3', 'โรงงาน 2', None),
