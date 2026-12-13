@@ -165,6 +165,21 @@
     <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button> <button id="btnRetryAI">🔄 ให้ AI อ่านอีกครั้ง</button></div>
     <label id="confirmRow" style="display:none" class="confirm">
       <input type="checkbox" id="fConfirm"> ดูรูปแล้ว ตัวเลขตรงกับแถว <b id="confirmRowTime"></b></label>
+    <div id="stgBox">
+      <div class="step"><span class="no">4</span> STG1 / STG2 + รอบลูกหีบ</div>
+      <button class="pri big" id="btnCam2">📷 ถ่ายรูปจอ Generator</button>
+      <input type="file" id="fCam2" accept="image/*" capture="environment" hidden>
+      <input type="file" id="fFile2" accept="image/*" hidden>
+      <div class="hint">ถ่ายตาราง <b>Positive active energy EP imp(kWh)</b> ให้เห็นแถว <b>No.1 Generator (P01)</b> และ <b>No.2 Generator (P21)</b> · <a href="#" id="btnFile2">แนบไฟล์รูป</a></div>
+      <div class="photo" id="photoBox2"></div>
+      <div id="aiBox2"></div>
+      <div class="grid">
+        <div><label>STG1 kWh (No.1 Gen · P01)</label><input id="fStg1" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
+        <div><label>STG2 kWh (No.2 Gen · P21)</label><input id="fStg2" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
+        <div><label>⚙️ รอบลูกหีบ (rpm)</label><input id="fMill" inputmode="decimal" placeholder="เช่น 5.2 · หยุดหีบใส่ 0"></div>
+      </div>
+      <div id="stgCalc"></div>
+    </div>
     </div>
     <div id="reasonBox" style="display:none;margin-top:10px">
       <label id="reasonLbl">⚠️ มีไฟรับเข้า — เลือกเหตุผล</label>
@@ -194,7 +209,7 @@
     </div>
     <div class="kpis" id="dayKpi"></div>
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
+      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th class="num stgCol">STG1 MW</th><th class="num stgCol">STG2 MW</th><th class="num stgCol">ลูกหีบ rpm</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
       <tbody id="tbody"><tr><td colspan="8">กำลังโหลด…</td></tr></tbody>
     </table></div>
   </div>
@@ -340,6 +355,7 @@ async function loadAll(){
     if (prev){
       r.mwh=(r.meter_kwh-prev.meter_kwh)/1000; r.hrs=(ts(r)-ts(prev))/3.6e6; r.mw=r.hrs>0?r.mwh/r.hrs:null;
       r.imp = (r.kwh_import!=null && prev.kwh_import!=null) ? (r.kwh_import-prev.kwh_import)/1000 : null;
+      for(const k of ["stg1","stg2"]) r[k+"_mw"] = (r[k+"_kwh"]!=null && prev[k+"_kwh"]!=null && r.hrs>0) ? (r[k+"_kwh"]-prev[k+"_kwh"])/1000/r.hrs : null;
       if(METERS){ r.imp = r.mwh<0 ? -r.mwh : 0; if(r.mwh<0){ r.mwh=0; r.mw=0; } }
     } else { r.mwh=r.hrs=r.mw=r.imp=null; }
     prev=r;
@@ -423,6 +439,7 @@ function resetForm(){
   setManual(false); $("confirmRow").style.display="none"; $("fConfirm").checked=false; $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
   $("reasonText").value=""; setReason(null); $("reasonBox").style.display="none";
   if(METERS){ MTR.forEach(id=>$(id).value=""); evalMeters(); }
+  if(typeof STG!=="undefined" && STG){ photo2=null; ["fStg1","fStg2","fMill"].forEach(id=>$(id).value=""); $("photoBox2").innerHTML=""; aiMsg2(""); evalStg(); }
   $("formTitle").textContent="บันทึกค่ามิเตอร์"; $("formCard").classList.remove("editing");
   $("btnCancel").style.display="none"; updateNeed(); checkSave();
 }
@@ -432,7 +449,7 @@ $("btnSlotEdit").onclick=()=>{ const e=$("slotEdit"), on=e.style.display==="none
 $("fShift").onchange=()=>{ renderCrewAsk(); updateNeed(); checkSave(); };
 const showReportBig=()=>{ if(lastReport){ $("viewerImg").src=lastReport.url; $("viewer").style.display="flex"; } };
 $("fTime").onchange=$("fDate").onchange=()=>{ setShiftSel(shiftOf($("fTime").value)); slotChanged(); };
-function slotChanged(){ updateNeed(); if(METERS) evalMeters(); else if(photo && ai?.raw) evaluate(ai.raw); }
+function slotChanged(){ updateNeed(); if(METERS) evalMeters(); else { if(photo && ai?.raw) evaluate(ai.raw); evalStg(); } }
 function setReason(r){ reason=r; document.querySelectorAll("#reasonBtns button").forEach(b=>b.classList.toggle("on",b.dataset.r===r)); checkSave(); }
 $("reasonBtns").onclick=e=>{ const b=e.target.closest("button"); if(b) setReason(reason===b.dataset.r?null:b.dataset.r); };
 $("reasonText").oninput=checkSave; $("fConfirm").onchange=checkSave;
@@ -553,6 +570,54 @@ function renderMissLog(){
   box.innerHTML = m.length ? `<div class="card alert bad" style="font-size:17px">⚠️ <b>ยังไม่บันทึก ${m.length} รอบ</b> (24 ชม.ล่าสุด) — กดเพื่อบันทึกย้อนหลัง<div class="row">${m.map(x=>`<button data-miss="${x.d}|${x.t}">${x.d===today()?"":dmy(x.d).slice(0,5)+" "}${x.t}</button>`).join("")}</div></div>` : "";
 }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-miss]"); if(!b) return; const [d,t]=b.dataset.miss.split("|"); goSlot(d,t); });
+// ---------- โหมดถ่ายรูป: STG1 / STG2 (EP imp kWh) + รอบลูกหีบ ----------
+const STG = !METERS;
+let photo2=null, stg=null; // stg = {stg1,stg2,mill} ผ่านการตรวจแล้ว
+const aiMsg2=(t,c)=>{ $("aiBox2").innerHTML=t?`<div class="alert ${c}">${t}</div>`:""; };
+if(!STG) $("stgBox").style.display="none"; else $("saveNo").textContent="5";
+document.querySelectorAll(".stgCol").forEach(x=>x.style.display=STG?"":"none");
+$("btnCam2").onclick=()=>$("fCam2").click();
+$("btnFile2").onclick=e=>{ e.preventDefault(); $("fFile2").click(); };
+$("fCam2").onchange=$("fFile2").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhoto2(x); };
+async function takePhoto2(file){
+  const j=await toJpeg(file); photo2={blob:j.blob,url:URL.createObjectURL(j.blob)};
+  $("photoBox2").innerHTML=`<img src="${photo2.url}" alt="รูปจอ Generator" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'">`;
+  if(j.bright<45){ aiMsg2("❌ รูปมืดเกินไป — ถ่ายใหม่","bad"); photo2=null; return evalStg(); }
+  aiMsg2("⏳ AI กำลังอ่าน STG1 / STG2 จากรูป… (อาจใช้เวลาถึง 2 นาที)","info"); $("btnCam2").disabled=true;
+  try{
+    const res=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY},
+      body:JSON.stringify({image:await b64(j.blob),media_type:"image/jpeg",kind:"stg"})});
+    const out=await res.json().catch(()=>({error:"HTTP "+res.status}));
+    if(!res.ok||out.error) throw new Error(out.error||("HTTP "+res.status));
+    if(out.quality && out.quality!=="ok") throw new Error({blurry:"รูปเบลอ",dark:"รูปมืด",not_scada:"ไม่ใช่หน้าตาราง Generator"}[out.quality]||"รูปไม่ชัด");
+    const ok=v=>v!=null&&v!==""&&Number.isFinite(+v);
+    if(!ok(out.stg1)||!ok(out.stg2)) throw new Error("อ่านค่า P01/P21 ไม่ได้");
+    $("fStg1").value=(+out.stg1).toLocaleString(); $("fStg2").value=(+out.stg2).toLocaleString();
+    aiMsg2(out.confident===false?"⚠️ AI ไม่มั่นใจบางหลัก — ตรวจตัวเลขกับรูปอีกครั้ง":"✅ อ่านแล้ว — ตรวจตัวเลขกับรูปอีกครั้ง",out.confident===false?"bad":"ok");
+  }catch(err){ aiMsg2("⚠️ AI อ่านไม่ได้ ("+esc(String(err.message||err)).slice(0,80)+") — พิมพ์ STG1 / STG2 ตามรูปได้เลย","bad"); }
+  $("btnCam2").disabled=false; evalStg();
+}
+function evalStg(){
+  stg=null; if(!STG) return;
+  const s1=decIn("fStg1"), s2=decIn("fStg2"), mill=decIn("fMill"), box=$("stgCalc");
+  const show=(t,c)=>{ box.innerHTML=t?`<div class="alert ${c}">${t}</div>`:""; };
+  const needPhoto=!editingId && !photo2;
+  if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ Generator ด้วย)":""}`,"info"); return checkSave(); }
+  if(needPhoto){ show("📷 ถ่ายรูปจอ Generator ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
+  if(mill>20){ show("❌ รอบลูกหีบ "+mill+" rpm สูงผิดปกติ — ตรวจอีกครั้ง","bad"); return checkSave(); }
+  const t=tsOf($("fDate").value,$("fTime").value), pv=[...rows].reverse().find(r=>!r.manual&&ts(r)<t&&r.id!==editingId&&r.stg1_kwh!=null),
+        nx=rows.find(r=>!r.manual&&ts(r)>t&&r.id!==editingId&&r.stg1_kwh!=null);
+  const nm={stg1:"STG1",stg2:"STG2"}, v={stg1:s1,stg2:s2};
+  const down=pv?["stg1","stg2"].filter(k=>v[k]<+pv[k+"_kwh"]):[], up=nx?["stg1","stg2"].filter(k=>v[k]>+nx[k+"_kwh"]):[];
+  if(down.length){ show(`❌ ${down.map(k=>nm[k]).join(", ")} น้อยกว่ารอบก่อน (${pv.rec_time}) — ตัวเลขต้องเพิ่มขึ้นเสมอ`,"bad"); return checkSave(); }
+  if(up.length){ show(`❌ ${up.map(k=>nm[k]).join(", ")} มากกว่ารอบถัดไป (${nx.rec_time}) — ตรวจตัวเลข/รอบเวลา`,"bad"); return checkSave(); }
+  stg={stg1:s1,stg2:s2,mill};
+  if(pv){ const h=(t-ts(pv))/3.6e6, mw=k=>h>0?(v[k]-pv[k+"_kwh"])/1000/h:0;
+    show(`ช่วง ${pv.rec_time} → ${$("fTime").value} (${f(h,1)} ชม.)\nSTG1 <b>${f(mw("stg1"),2)} MW</b> · STG2 <b>${f(mw("stg2"),2)} MW</b> · ลูกหีบ ${f(mill,1)} rpm`,"ok"); }
+  else show(`✅ บันทึกได้ (ยังไม่มีค่า STG รอบก่อนให้คำนวณ MW) · ลูกหีบ ${f(mill,1)} rpm`,"ok");
+  checkSave();
+}
+["fStg1","fStg2","fMill"].forEach(id=>$(id).addEventListener("input",evalStg));
 function evaluate(out){
   ai={raw:out}; if(!manual){ $("fMinus").value=""; $("fPlus").value=""; }
   const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${$("fTime").value}`;
@@ -654,7 +719,7 @@ function checkSave(){
   const okConfirm = !(ai&&ai.minus!=null&&photo) || $("fConfirm").checked;
   const okCrew=!!$("fShift").value;
   if(METERS){ $("btnSave").disabled = !okCrew || !mtr || !okReason; return; }
-  $("btnSave").disabled = !okCrew || !( (ai&&ai.minus!=null&&photo) || editOnlyReason ) || !okReason || !okConfirm;
+  $("btnSave").disabled = !okCrew || !( (ai&&ai.minus!=null&&photo) || editOnlyReason ) || !okReason || !okConfirm || (STG && !stg);
 }
 
 $("btnSave").onclick=async()=>{
@@ -671,6 +736,11 @@ $("btnSave").onclick=async()=>{
       row.images=[sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl];
       row.meter_kwh=ai.minus; row.kwh_import=ai.plus; row.ai_read=ai.raw;
     }
+    if(STG && stg){ row.stg1_kwh=stg.stg1; row.stg2_kwh=stg.stg2; row.mill_rpm=stg.mill;
+      if(photo2){ const p2=`${row.rec_date}/${row.rec_time.replace(":","")}-stg-${Date.now()}.jpg`;
+        const {error:e2}=await sb.storage.from(BUCKET).upload(p2,photo2.blob,{contentType:"image/jpeg"}); if(e2) throw e2;
+        const u2=sb.storage.from(BUCKET).getPublicUrl(p2).data.publicUrl;
+        row.images=[...(row.images||(editRow?.images||[]).slice(0,1)),u2]; } }
     const {error}=editingId ? await sb.from(TABLE).update(row).eq("id",editingId) : await sb.from(TABLE).insert(row);
     if(error){ if(error.code==="23505") throw new Error("รอบ "+row.rec_time+" ของวันนี้บันทึกไปแล้ว — กด ✏️ ที่รายการเดิมเพื่อแก้"); throw error; }
     const d=row.rec_date, t=row.rec_time;
@@ -697,12 +767,12 @@ function renderDay(){
   const miss=missingSlots(tsOf(d,SLOTS[1]),tsOf(addDays(d,1),"00:00")).map(x=>({miss:true,...x}));
   const all=[...list,...miss].sort((a,b)=>(a.miss?a.ts:ts(a))-(b.miss?b.ts:ts(b)));
   $("tbody").innerHTML = all.length ? all.map(r=>{
-    if(r.miss) return `<tr style="background:#fdecea"><td>${r.d!==d?"24:00":esc(r.t)}</td><td colspan="6" class="low"><b>⚠️ ยังไม่บันทึก</b></td><td><button data-miss="${r.d}|${r.t}" title="บันทึกย้อนหลัง">➕</button></td></tr>`;
+    if(r.miss) return `<tr style="background:#fdecea"><td>${r.d!==d?"24:00":esc(r.t)}</td><td colspan="${METERS?6:9}" class="low"><b>⚠️ ยังไม่บันทึก</b></td><td><button data-miss="${r.d}|${r.t}" title="บันทึกย้อนหลัง">➕</button></td></tr>`;
     if(r.manual) return `<tr style="background:#fff8e1"><td>📌 ยกมา</td><td class="num">–</td><td class="num">${f(r.mwh,3)}</td><td class="num">${f(r.mwh/r.hrs,2)}</td><td class="num">–</td><td>${esc((r.hrs<24?r.hrs+" ชม. · ":"")+(r.manual.note||""))}</td><td></td><td></td></tr>`;
     const tgt=r.hrs?r.hrs*TARGET_HR:null, cls=r.mwh==null?'':(r.mwh>=tgt?'good':'low');
     return `<tr><td>${r.rec_date!==d?"24:00":esc(r.rec_time)}</td><td class="num">${f(r.meter_mwh,3)}</td>
       <td class="num ${cls}">${f(r.mwh,3)}</td><td class="num ${cls}">${f(r.mw,2)}</td>
-      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td><td>${esc(r.import_reason||'')}</td>
+      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm!=null?f(+r.mill_rpm,1):"-"}</td>`}<td>${esc(r.import_reason||'')}</td>
       <td>${(r.images||[]).map(u=>`<img src="${esc(u)}" data-v="${esc(u)}">`).join("")}</td>
       <td><button data-e="${r.id}" title="แก้ไข">✏️</button> <button data-rp="${r.id}" title="Report">📄</button></td></tr>`; }).join("")
     : `<tr><td colspan="8">ยังไม่มีข้อมูลวันนี้</td></tr>`;
@@ -719,6 +789,7 @@ $("tbody").onclick=async e=>{
     if(known && known!=="อื่นๆ"){ setReason(known); $("reasonText").value=(r.import_reason||"").slice(known.length).replace(/^ — /,""); }
     else if(r.import_reason){ setReason("อื่นๆ"); $("reasonText").value=r.import_reason; } }
   if(METERS){ MTR.forEach(k=>$(k).value=r[k]!=null?String(+r[k]):""); evalMeters(); }
+  if(STG){ $("fStg1").value=r.stg1_kwh!=null?(+r.stg1_kwh).toLocaleString():""; $("fStg2").value=r.stg2_kwh!=null?(+r.stg2_kwh).toLocaleString():""; $("fMill").value=r.mill_rpm!=null?String(+r.mill_rpm):""; evalStg(); }
   else aiMsg("แก้ไขรายการเดิม: แก้เหตุผลได้เลย · ถ้าจะแก้ตัวเลขต้องถ่ายรูปใหม่","info");
   $("formTitle").textContent=`แก้ไข ${dmy(r.rec_date)} ${r.rec_time}`; $("formCard").classList.add("editing");
   $("btnCancel").style.display=""; checkSave(); window.scrollTo({top:$("formCard").offsetTop-10,behavior:"smooth"});
@@ -883,6 +954,9 @@ async function makeReport(d,t){
   // กราฟ MW รายชั่วโมง
   const GY=490, GH=390, GW=800;
   box(40,GY,GW,GH,"#fff"); txt(`MW รายชั่วโมง · เป้า ${TARGET_HR} MW`,64,GY+50,32,MUT,"600");
+  if(!METERS && (r.stg1_mw!=null||r.stg2_mw!=null||r.mill_rpm!=null)){
+    txt(`STG1 ${f(r.stg1_mw,2)} · STG2 ${f(r.stg2_mw,2)} MW`,40+GW-24,GY+46,28,INK,"700","right",360);
+    txt(`ลูกหีบ ${r.mill_rpm!=null?f(+r.mill_rpm,1):"-"} rpm`,40+GW-24,GY+82,26,MUT,"600","right",360); }
   const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
   const cx=56,cy=GY+GH-48,ch=240,cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
   g.strokeStyle=BAD; g.setLineDash([10,8]); g.lineWidth=3; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+GW-32,ty); g.stroke(); g.setLineDash([]);

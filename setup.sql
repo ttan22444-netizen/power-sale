@@ -43,3 +43,8 @@ alter table public.attendance enable row level security;
 create policy "att_read"   on public.attendance for select to anon using (true);
 create policy "att_insert" on public.attendance for insert to anon with check (true);
 create policy "att_update" on public.attendance for update to anon using (true) with check (true);
+
+-- 5) F3: STG1/STG2 (EP imp kWh จากจอ Generator) + รอบลูกหีบ (เพิ่ม 13 ธ.ค. 2026)
+alter table public.power_sale add column if not exists stg1_kwh numeric;
+alter table public.power_sale add column if not exists stg2_kwh numeric;
+alter table public.power_sale add column if not exists mill_rpm numeric;

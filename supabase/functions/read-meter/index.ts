@@ -17,11 +17,20 @@ Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if it is n
 Reply with ONLY this JSON, nothing else:
 {"quality":"ok","rows":[{"hour":"12-10 04:00","kw":-3316,"kwh_minus":13400927,"kwh_plus":17690716,"confident":true}]}`;
 
+// kind:"stg" → หน้าตาราง Panel / Positive active energy EP imp(kWh) — อ่าน No.1 Generator (P01) และ No.2 Generator (P21)
+const PROMPT_STG = `This photo should show a SCADA table with a "Panel" column and a "Positive active energy EP imp(kWh)" column.
+Rows include "No.1 Generator P-PCR-MPDP-P01" and "No.2 Generator P-PCR-MPDP-P21".
+Read the EP imp(kWh) value of those two rows exactly (values look like +6757440.0). Do NOT guess digits: if any digit is unclear set "confident": false.
+Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if this table is not visible).
+Reply with ONLY this JSON, nothing else:
+{"quality":"ok","stg1":6757440.0,"stg2":88497840.0,"confident":true}`;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try {
-    const { image, media_type } = await req.json();
+    const { image, media_type, kind } = await req.json();
+    const prompt = kind === "stg" ? PROMPT_STG : PROMPT;
     if (!image || typeof image !== "string") return json({ error: "no image" }, 400);
     if (image.length > 6_000_000) return json({ error: "image too large" }, 413);
     let txt = "", usedModel = "";
@@ -49,7 +58,7 @@ Deno.serve(async (req) => {
               method: "POST",
               headers: { "x-goog-api-key": gkey, "content-type": "application/json" },
               body: JSON.stringify({
-                contents: [{ parts: [{ inline_data: { mime_type: media_type || "image/jpeg", data: image } }, { text: PROMPT }] }],
+                contents: [{ parts: [{ inline_data: { mime_type: media_type || "image/jpeg", data: image } }, { text: prompt }] }],
                 generationConfig: { temperature: 0, responseMimeType: "application/json" },
               }),
             });
@@ -81,7 +90,7 @@ Deno.serve(async (req) => {
           max_tokens: 3000,
           messages: [{ role: "user", content: [
             { type: "image", source: { type: "base64", media_type: media_type || "image/jpeg", data: image } },
-            { type: "text", text: PROMPT },
+            { type: "text", text: prompt },
           ] }],
         }),
       });
