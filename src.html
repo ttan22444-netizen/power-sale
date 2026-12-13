@@ -176,7 +176,7 @@
       <div class="grid">
         <div><label>STG1 kWh (No.1 Gen · P01)</label><input id="fStg1" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
         <div><label>STG2 kWh (No.2 Gen · P21)</label><input id="fStg2" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
-        <div><label>⚙️ รอบลูกหีบ (rpm)</label><input id="fMill" inputmode="decimal" placeholder="เช่น 5.2 · หยุดหีบใส่ 0"></div>
+        <div><label>⚙️ รอบลูกหีบ (rpm ฝั่งมอเตอร์)</label><input id="fMill" inputmode="decimal" placeholder="วัดฝั่งมอเตอร์ 500–1000 · หยุดหีบใส่ 0"></div>
       </div>
       <div id="stgCalc"></div>
     </div>
@@ -604,7 +604,8 @@ function evalStg(){
   const needPhoto=!editingId && !photo2;
   if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ Generator ด้วย)":""}`,"info"); return checkSave(); }
   if(needPhoto){ show("📷 ถ่ายรูปจอ Generator ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
-  if(mill>20){ show("❌ รอบลูกหีบ "+mill+" rpm สูงผิดปกติ — ตรวจอีกครั้ง","bad"); return checkSave(); }
+  if(mill>1500){ show("❌ รอบลูกหีบ "+mill+" rpm สูงผิดปกติ (ปกติ 500–1000) — ตรวจอีกครั้ง","bad"); return checkSave(); }
+  const millWarn = mill>0 && (mill<500||mill>1000) ? `\n⚠️ รอบลูกหีบ ${f(mill,0)} rpm อยู่นอกช่วงปกติ 500–1000 — ตรวจอีกครั้ง (ถ้าถูกต้อง บันทึกได้)` : "";
   const t=tsOf($("fDate").value,$("fTime").value), pv=[...rows].reverse().find(r=>!r.manual&&ts(r)<t&&r.id!==editingId&&r.stg1_kwh!=null),
         nx=rows.find(r=>!r.manual&&ts(r)>t&&r.id!==editingId&&r.stg1_kwh!=null);
   const nm={stg1:"STG1",stg2:"STG2"}, v={stg1:s1,stg2:s2};
@@ -613,8 +614,8 @@ function evalStg(){
   if(up.length){ show(`❌ ${up.map(k=>nm[k]).join(", ")} มากกว่ารอบถัดไป (${nx.rec_time}) — ตรวจตัวเลข/รอบเวลา`,"bad"); return checkSave(); }
   stg={stg1:s1,stg2:s2,mill};
   if(pv){ const h=(t-ts(pv))/3.6e6, mw=k=>h>0?(v[k]-pv[k+"_kwh"])/1000/h:0;
-    show(`ช่วง ${pv.rec_time} → ${$("fTime").value} (${f(h,1)} ชม.)\nSTG1 <b>${f(mw("stg1"),2)} MW</b> · STG2 <b>${f(mw("stg2"),2)} MW</b> · ลูกหีบ ${f(mill,1)} rpm`,"ok"); }
-  else show(`✅ บันทึกได้ (ยังไม่มีค่า STG รอบก่อนให้คำนวณ MW) · ลูกหีบ ${f(mill,1)} rpm`,"ok");
+    show(`ช่วง ${pv.rec_time} → ${$("fTime").value} (${f(h,1)} ชม.)\nSTG1 <b>${f(mw("stg1"),2)} MW</b> · STG2 <b>${f(mw("stg2"),2)} MW</b> · ลูกหีบ ${f(mill,0)} rpm${millWarn}`,millWarn?"bad":"ok"); }
+  else show(`✅ บันทึกได้ (ยังไม่มีค่า STG รอบก่อนให้คำนวณ MW) · ลูกหีบ ${f(mill,0)} rpm${millWarn}`,millWarn?"bad":"ok");
   checkSave();
 }
 ["fStg1","fStg2","fMill"].forEach(id=>$(id).addEventListener("input",evalStg));
@@ -772,7 +773,7 @@ function renderDay(){
     const tgt=r.hrs?r.hrs*TARGET_HR:null, cls=r.mwh==null?'':(r.mwh>=tgt?'good':'low');
     return `<tr><td>${r.rec_date!==d?"24:00":esc(r.rec_time)}</td><td class="num">${f(r.meter_mwh,3)}</td>
       <td class="num ${cls}">${f(r.mwh,3)}</td><td class="num ${cls}">${f(r.mw,2)}</td>
-      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm!=null?f(+r.mill_rpm,1):"-"}</td>`}<td>${esc(r.import_reason||'')}</td>
+      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm!=null?f(+r.mill_rpm,0):"-"}</td>`}<td>${esc(r.import_reason||'')}</td>
       <td>${(r.images||[]).map(u=>`<img src="${esc(u)}" data-v="${esc(u)}">`).join("")}</td>
       <td><button data-e="${r.id}" title="แก้ไข">✏️</button> <button data-rp="${r.id}" title="Report">📄</button></td></tr>`; }).join("")
     : `<tr><td colspan="8">ยังไม่มีข้อมูลวันนี้</td></tr>`;
@@ -956,7 +957,7 @@ async function makeReport(d,t){
   box(40,GY,GW,GH,"#fff"); txt(`MW รายชั่วโมง · เป้า ${TARGET_HR} MW`,64,GY+50,32,MUT,"600");
   if(!METERS && (r.stg1_mw!=null||r.stg2_mw!=null||r.mill_rpm!=null)){
     txt(`STG1 ${f(r.stg1_mw,2)} · STG2 ${f(r.stg2_mw,2)} MW`,40+GW-24,GY+46,28,INK,"700","right",360);
-    txt(`ลูกหีบ ${r.mill_rpm!=null?f(+r.mill_rpm,1):"-"} rpm`,40+GW-24,GY+82,26,MUT,"600","right",360); }
+    txt(`ลูกหีบ ${r.mill_rpm!=null?f(+r.mill_rpm,0):"-"} rpm`,40+GW-24,GY+82,26,MUT,"600","right",360); }
   const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
   const cx=56,cy=GY+GH-48,ch=240,cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
   g.strokeStyle=BAD; g.setLineDash([10,8]); g.lineWidth=3; const ty=cy-ch*(TARGET_HR/maxV); g.beginPath(); g.moveTo(cx,ty); g.lineTo(cx+GW-32,ty); g.stroke(); g.setLineDash([]);
