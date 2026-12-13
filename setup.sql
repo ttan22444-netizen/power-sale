@@ -48,3 +48,6 @@ create policy "att_update" on public.attendance for update to anon using (true) 
 alter table public.power_sale add column if not exists stg1_kwh numeric;
 alter table public.power_sale add column if not exists stg2_kwh numeric;
 alter table public.power_sale add column if not exists mill_rpm numeric;
+-- 6) F3: STG เปลี่ยนเป็น kW ปัจจุบัน (GE01 P / GE02 P จากจอ Power Management) — 13 ธ.ค. 2026
+alter table public.power_sale add column if not exists stg1_kw numeric;
+alter table public.power_sale add column if not exists stg2_kw numeric;

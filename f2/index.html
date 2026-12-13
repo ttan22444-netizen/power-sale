@@ -167,15 +167,15 @@
       <input type="checkbox" id="fConfirm"> ดูรูปแล้ว ตัวเลขตรงกับแถว <b id="confirmRowTime"></b></label>
     <div id="stgBox">
       <div class="step"><span class="no">4</span> STG1 / STG2 + รอบลูกหีบ</div>
-      <button class="pri big" id="btnCam2">📷 ถ่ายรูปจอ Generator</button>
+      <button class="pri big" id="btnCam2">📷 ถ่ายรูปจอ Power Management</button>
       <input type="file" id="fCam2" accept="image/*" capture="environment" hidden>
       <input type="file" id="fFile2" accept="image/*" hidden>
-      <div class="hint">ถ่ายตาราง <b>Positive active energy EP imp(kWh)</b> ให้เห็นแถว <b>No.1 Generator (P01)</b> และ <b>No.2 Generator (P21)</b> · <a href="#" id="btnFile2">แนบไฟล์รูป</a></div>
+      <div class="hint">ถ่ายจอ <b>Power Management</b> ให้เห็นกล่องเขียว <b>GE01 P (kW)</b> และ <b>GE02 P (kW)</b> · <a href="#" id="btnFile2">แนบไฟล์รูป</a></div>
       <div class="photo" id="photoBox2"></div>
       <div id="aiBox2"></div>
       <div class="grid">
-        <div><label>STG1 kWh (No.1 Gen · P01)</label><input id="fStg1" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
-        <div><label>STG2 kWh (No.2 Gen · P21)</label><input id="fStg2" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
+        <div><label>STG1 kW (GE01 P)</label><input id="fStg1" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
+        <div><label>STG2 kW (GE02 P)</label><input id="fStg2" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
         <div><label>⚙️ รอบลูกหีบ (rpm ฝั่งมอเตอร์)</label><input id="fMill" inputmode="decimal" placeholder="วัดฝั่งมอเตอร์ 500–1000 · หยุดหีบใส่ 0"></div>
       </div>
       <div id="stgCalc"></div>
@@ -355,9 +355,9 @@ async function loadAll(){
     if (prev){
       r.mwh=(r.meter_kwh-prev.meter_kwh)/1000; r.hrs=(ts(r)-ts(prev))/3.6e6; r.mw=r.hrs>0?r.mwh/r.hrs:null;
       r.imp = (r.kwh_import!=null && prev.kwh_import!=null) ? (r.kwh_import-prev.kwh_import)/1000 : null;
-      for(const k of ["stg1","stg2"]) r[k+"_mw"] = (r[k+"_kwh"]!=null && prev[k+"_kwh"]!=null && r.hrs>0) ? (r[k+"_kwh"]-prev[k+"_kwh"])/1000/r.hrs : null;
+      for(const k of ["stg1","stg2"]) r[k+"_mw"] = r[k+"_kw"]!=null ? +r[k+"_kw"]/1000 : (r[k+"_kwh"]!=null && prev[k+"_kwh"]!=null && r.hrs>0) ? (r[k+"_kwh"]-prev[k+"_kwh"])/1000/r.hrs : null;
       if(METERS){ r.imp = r.mwh<0 ? -r.mwh : 0; if(r.mwh<0){ r.mwh=0; r.mw=0; } }
-    } else { r.mwh=r.hrs=r.mw=r.imp=null; }
+    } else { r.mwh=r.hrs=r.mw=r.imp=null; for(const k of ["stg1","stg2"]) r[k+"_mw"]=r[k+"_kw"]!=null?+r[k+"_kw"]/1000:null; }
     prev=r;
   }
   // ยอดยกมา (วันที่ไม่มีเลขมิเตอร์) — โหมดกรอกมิเตอร์เท่านั้น
@@ -581,20 +581,21 @@ $("btnFile2").onclick=e=>{ e.preventDefault(); $("fFile2").click(); };
 $("fCam2").onchange=$("fFile2").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhoto2(x); };
 async function takePhoto2(file){
   const j=await toJpeg(file); photo2={blob:j.blob,url:URL.createObjectURL(j.blob)};
-  $("photoBox2").innerHTML=`<img src="${photo2.url}" alt="รูปจอ Generator" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'">`;
+  $("photoBox2").innerHTML=`<img src="${photo2.url}" alt="รูปจอ Power Management" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'">`;
   if(j.bright<45){ aiMsg2("❌ รูปมืดเกินไป — ถ่ายใหม่","bad"); photo2=null; return evalStg(); }
-  aiMsg2("⏳ AI กำลังอ่าน STG1 / STG2 จากรูป… (อาจใช้เวลาถึง 2 นาที)","info"); $("btnCam2").disabled=true;
+  aiMsg2("⏳ AI กำลังอ่าน GE01 P / GE02 P (kW) จากรูป… (อาจใช้เวลาถึง 2 นาที)","info"); $("btnCam2").disabled=true;
   try{
     const res=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY},
       body:JSON.stringify({image:await b64(j.blob),media_type:"image/jpeg",kind:"stg"})});
     const out=await res.json().catch(()=>({error:"HTTP "+res.status}));
     if(!res.ok||out.error) throw new Error(out.error||("HTTP "+res.status));
-    if(out.quality && out.quality!=="ok") throw new Error({blurry:"รูปเบลอ",dark:"รูปมืด",not_scada:"ไม่ใช่หน้าตาราง Generator"}[out.quality]||"รูปไม่ชัด");
+    if(out.quality && out.quality!=="ok") throw new Error({blurry:"รูปเบลอ",dark:"รูปมืด",not_scada:"ไม่ใช่จอ Power Management"}[out.quality]||"รูปไม่ชัด");
     const ok=v=>v!=null&&v!==""&&Number.isFinite(+v);
-    if(!ok(out.stg1)||!ok(out.stg2)) throw new Error("อ่านค่า P01/P21 ไม่ได้");
-    $("fStg1").value=(+out.stg1).toLocaleString(); $("fStg2").value=(+out.stg2).toLocaleString();
+    const k1=out.ge01_kw??out.stg1, k2=out.ge02_kw??out.stg2;
+    if(!ok(k1)||!ok(k2)) throw new Error("อ่านค่า GE01 P / GE02 P ไม่ได้");
+    $("fStg1").value=String(+k1); $("fStg2").value=String(+k2);
     aiMsg2(out.confident===false?"⚠️ AI ไม่มั่นใจบางหลัก — ตรวจตัวเลขกับรูปอีกครั้ง":"✅ อ่านแล้ว — ตรวจตัวเลขกับรูปอีกครั้ง",out.confident===false?"bad":"ok");
-  }catch(err){ aiMsg2("⚠️ AI อ่านไม่ได้ ("+esc(String(err.message||err)).slice(0,80)+") — พิมพ์ STG1 / STG2 ตามรูปได้เลย","bad"); }
+  }catch(err){ aiMsg2("⚠️ AI อ่านไม่ได้ ("+esc(String(err.message||err)).slice(0,80)+") — พิมพ์ GE01 P / GE02 P (kW) ตามรูปได้เลย","bad"); }
   $("btnCam2").disabled=false; evalStg();
 }
 function evalStg(){
@@ -606,20 +607,14 @@ function evalStg(){
   const tSlot=tsOf($("fDate").value,$("fTime").value), backfill=!editingId && tSlot<Date.now()-3*3.6e6;
   if(backfill && !photo2 && [s1,s2,mill].every(v=>!Number.isFinite(v)) && ["fStg1","fStg2","fMill"].every(id=>!$(id).value.trim())){
     stg={}; show("📝 รอบย้อนหลัง — ไม่ต้องใส่ STG / รอบลูกหีบ (ข้ามขั้นนี้ได้เลย)","info"); return checkSave(); }
-  if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ Generator ด้วย)":""}`,"info"); return checkSave(); }
-  if(needPhoto){ show("📷 ถ่ายรูปจอ Generator ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
+  if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ Power Management ด้วย)":""}`,"info"); return checkSave(); }
+  if(needPhoto){ show("📷 ถ่ายรูปจอ Power Management ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
   if(mill>1500){ show("❌ รอบลูกหีบ "+mill+" rpm สูงผิดปกติ (ปกติ 500–1000) — ตรวจอีกครั้ง","bad"); return checkSave(); }
   const millWarn = mill>0 && (mill<500||mill>1000) ? `\n⚠️ รอบลูกหีบ ${f(mill,0)} rpm อยู่นอกช่วงปกติ 500–1000 — ตรวจอีกครั้ง (ถ้าถูกต้อง บันทึกได้)` : "";
-  const t=tsOf($("fDate").value,$("fTime").value), pv=[...rows].reverse().find(r=>!r.manual&&ts(r)<t&&r.id!==editingId&&r.stg1_kwh!=null),
-        nx=rows.find(r=>!r.manual&&ts(r)>t&&r.id!==editingId&&r.stg1_kwh!=null);
-  const nm={stg1:"STG1",stg2:"STG2"}, v={stg1:s1,stg2:s2};
-  const down=pv?["stg1","stg2"].filter(k=>v[k]<+pv[k+"_kwh"]):[], up=nx?["stg1","stg2"].filter(k=>v[k]>+nx[k+"_kwh"]):[];
-  if(down.length){ show(`❌ ${down.map(k=>nm[k]).join(", ")} น้อยกว่ารอบก่อน (${pv.rec_time}) — ตัวเลขต้องเพิ่มขึ้นเสมอ`,"bad"); return checkSave(); }
-  if(up.length){ show(`❌ ${up.map(k=>nm[k]).join(", ")} มากกว่ารอบถัดไป (${nx.rec_time}) — ตรวจตัวเลข/รอบเวลา`,"bad"); return checkSave(); }
+  const bad=[["STG1",s1],["STG2",s2]].filter(([n,v])=>v<0||v>25000);
+  if(bad.length){ show(`❌ ${bad.map(x=>x[0]+" "+x[1].toLocaleString()+" kW").join(", ")} ผิดปกติ (ใส่เป็น kW เช่น 13231.3) — ตรวจอีกครั้ง`,"bad"); return checkSave(); }
   stg={stg1:s1,stg2:s2,mill};
-  if(pv){ const h=(t-ts(pv))/3.6e6, mw=k=>h>0?(v[k]-pv[k+"_kwh"])/1000/h:0;
-    show(`ช่วง ${pv.rec_time} → ${$("fTime").value} (${f(h,1)} ชม.)\nSTG1 <b>${f(mw("stg1"),2)} MW</b> · STG2 <b>${f(mw("stg2"),2)} MW</b> · ลูกหีบ ${f(mill,0)} rpm${millWarn}`,millWarn?"bad":"ok"); }
-  else show(`✅ บันทึกได้ (ยังไม่มีค่า STG รอบก่อนให้คำนวณ MW) · ลูกหีบ ${f(mill,0)} rpm${millWarn}`,millWarn?"bad":"ok");
+  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ลูกหีบ ${f(mill,0)} rpm${millWarn}`,millWarn?"bad":"ok");
   checkSave();
 }
 ["fStg1","fStg2","fMill"].forEach(id=>$(id).addEventListener("input",evalStg));
@@ -741,7 +736,7 @@ $("btnSave").onclick=async()=>{
       row.images=[sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl];
       row.meter_kwh=ai.minus; row.kwh_import=ai.plus; row.ai_read=ai.raw;
     }
-    if(STG && stg && stg.stg1!=null){ row.stg1_kwh=stg.stg1; row.stg2_kwh=stg.stg2; row.mill_rpm=stg.mill;
+    if(STG && stg && stg.stg1!=null){ row.stg1_kw=stg.stg1; row.stg2_kw=stg.stg2; row.mill_rpm=stg.mill;
       if(photo2){ const p2=`${row.rec_date}/${row.rec_time.replace(":","")}-stg-${Date.now()}.jpg`;
         const {error:e2}=await sb.storage.from(BUCKET).upload(p2,photo2.blob,{contentType:"image/jpeg"}); if(e2) throw e2;
         const u2=sb.storage.from(BUCKET).getPublicUrl(p2).data.publicUrl;
@@ -799,7 +794,7 @@ $("tbody").onclick=async e=>{
     if(known && known!=="อื่นๆ"){ setReason(known); $("reasonText").value=(r.import_reason||"").slice(known.length).replace(/^ — /,""); }
     else if(r.import_reason){ setReason("อื่นๆ"); $("reasonText").value=r.import_reason; } }
   if(METERS){ MTR.forEach(k=>$(k).value=r[k]!=null?String(+r[k]):""); evalMeters(); }
-  if(STG){ $("fStg1").value=r.stg1_kwh!=null?(+r.stg1_kwh).toLocaleString():""; $("fStg2").value=r.stg2_kwh!=null?(+r.stg2_kwh).toLocaleString():""; $("fMill").value=r.mill_rpm!=null?String(+r.mill_rpm):""; evalStg(); }
+  if(STG){ $("fStg1").value=r.stg1_kw!=null?String(+r.stg1_kw):""; $("fStg2").value=r.stg2_kw!=null?String(+r.stg2_kw):""; $("fMill").value=r.mill_rpm!=null?String(+r.mill_rpm):""; evalStg(); }
   else aiMsg("แก้ไขรายการเดิม: แก้เหตุผลได้เลย · ถ้าจะแก้ตัวเลขต้องถ่ายรูปใหม่","info");
   $("formTitle").textContent=`แก้ไข ${dmy(r.rec_date)} ${r.rec_time}`; $("formCard").classList.add("editing");
   $("btnCancel").style.display=""; checkSave(); window.scrollTo({top:$("formCard").offsetTop-10,behavior:"smooth"});

@@ -17,13 +17,13 @@ Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if it is n
 Reply with ONLY this JSON, nothing else:
 {"quality":"ok","rows":[{"hour":"12-10 04:00","kw":-3316,"kwh_minus":13400927,"kwh_plus":17690716,"confident":true}]}`;
 
-// kind:"stg" → หน้าตาราง Panel / Positive active energy EP imp(kWh) — อ่าน No.1 Generator (P01) และ No.2 Generator (P21)
-const PROMPT_STG = `This photo should show a SCADA table with a "Panel" column and a "Positive active energy EP imp(kWh)" column.
-Rows include "No.1 Generator P-PCR-MPDP-P01" and "No.2 Generator P-PCR-MPDP-P21".
-Read the EP imp(kWh) value of those two rows exactly (values look like +6757440.0). Do NOT guess digits: if any digit is unclear set "confident": false.
-Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if this table is not visible).
+// kind:"stg" → จอ Power Management — อ่านกล่องเขียว GE01 P (kW) และ GE02 P (kW)
+const PROMPT_STG = `This photo should show a SCADA "Power Management" screen.
+Near the top there are green value boxes labelled "GE01 P (kW):" and "GE02 P (kW):" (e.g. 13231.3 and 14275.9).
+Read those two values exactly, including the decimal. Do NOT guess digits: if any digit is unclear set "confident": false.
+Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if those boxes are not visible).
 Reply with ONLY this JSON, nothing else:
-{"quality":"ok","stg1":6757440.0,"stg2":88497840.0,"confident":true}`;
+{"quality":"ok","ge01_kw":13231.3,"ge02_kw":14275.9,"confident":true}`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
