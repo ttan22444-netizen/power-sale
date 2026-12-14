@@ -236,6 +236,22 @@
 
 <!-- ===== สะสม ===== -->
 <section class="tab" id="tab-sum">
+  <div class="card" id="expCard">
+    <h2>📤 Export ข้อมูลย้อนหลัง</h2>
+    <div class="grid">
+      <div><label>จากวันที่</label><input type="date" id="exFrom"></div>
+      <div><label>ถึงวันที่</label><input type="date" id="exTo"></div>
+    </div>
+    <div class="row" style="margin:6px 0">
+      <button data-exr="today">วันนี้</button><button data-exr="7">7 วัน</button><button data-exr="month">เดือนนี้</button><button data-exr="season">ทั้งฤดู</button>
+    </div>
+    <div class="row">
+      <button class="pri" id="btnExXlsx">📊 Excel (.xlsx)</button>
+      <button class="pri" id="btnExZip" style="background:#5b6b7b">🖼️ Report ทุกรอบ (.zip)</button>
+    </div>
+    <div class="hint">Excel มี 4 ชีต: รายรอบ · รายวัน · รายเดือน · เช็คชื่อ · ไฟล์ zip รวมรูป Report ทุกรอบที่บันทึกในช่วงที่เลือก</div>
+    <div id="exMsg"></div>
+  </div>
   <div class="card">
     <h2>สะสมฤดูหีบ 26/27 <small style="font-weight:400;color:var(--mut)">(เริ่ม 8 ธ.ค. 2026)</small></h2>
     <div class="kpis" id="seasonKpi"></div>
@@ -966,7 +982,7 @@ const LOGO_URI="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz
 let _logo=null; const rptLogo=()=>_logo||(_logo=new Promise((ok,no)=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=no; im.src=LOGO_URI; }));
 // สีตามระดับ MW: ถึงเป้า = เขียว · ถึง KPI = เหลืองเข้ม · ต่ำกว่า = แดง
 const mwCol = v => +(+v).toFixed(2)>=TARGET_HR ? "#14864a" : (KPI_MW && +(+v).toFixed(2)>=KPI_MW ? "#d4a106" : "#c0392b");
-async function makeReport(d,t){
+async function makeReport(d,t,opt={}){
   const r=rows.find(x=>x.rec_date===d&&x.rec_time===t); if(!r) return;
   // ออกแบบให้อ่านได้บนมือถือโดยไม่ต้องซูม: ตัวอักษรใหญ่ ข้อมูลน้อยแต่ชัด
   const W=1600,H=900,S=2, c=document.createElement("canvas"); c.width=W*S; c.height=H*S;
@@ -1055,7 +1071,8 @@ async function makeReport(d,t){
   if(att.length&&att[0].checked_by) txt(`ผู้เช็ค: ${att[0].checked_by}`,AX+AW-40,GY+GH-16,22,MUT,"400","right");
   txt(`tinyurl.com/kppp-powersale · ${new Date().toLocaleString("th-TH")}`,W/2,H-6,15,MUT,"400","center");
   const blob=await new Promise(res=>c.toBlob(res,"image/png"));
-  const name=`ขายไฟF3_${d}_${t.replace(":","")}.png`;
+  const name=`รายงาน${PLANT_TAG}_${d}_${t.replace(":","")}.png`;
+  if(opt.silent) return {blob,name};
   lastReport={blob,name,url:URL.createObjectURL(blob)};
   $("reportBox").innerHTML=`<img src="${lastReport.url}" alt="report">`+(window.__inApp?`<div class="alert bad" style="font-size:16px">⚠️ ใน LINE กดปุ่มบันทึกไม่ได้ — <b>กดค้างที่รูป</b> แล้วเลือก "บันทึกรูป" หรือกด 🌐 เปิดในเบราว์เซอร์ด้านบน</div>`:""); $("reportCard").style.display="";
   download();
@@ -1073,6 +1090,63 @@ $("btnShare").onclick=async()=>{ if(!lastReport) return; const file=new File([la
 
 // ---------- start ----------
 
+
+// ---------- 📤 Export ข้อมูลย้อนหลัง (Excel 4 ชีต + zip รูป Report) ----------
+const PLANT_TAG = METERS ? "ไฟฟ้าผลิต2" : "ไฟฟ้าผลิต3";
+const exMsg=(t,c="info")=>{ $("exMsg").innerHTML=t?`<div class="alert ${c}">${t}</div>`:""; };
+function exRange(k){ const t=today();
+  const [a,b] = k==="today"?[t,t] : k==="7"?[addDays(t,-6),t] : k==="month"?[t.slice(0,8)+"01",t] : [SEASON_START,t];
+  $("exFrom").value=a<SEASON_START?SEASON_START:a; $("exTo").value=b; }
+document.querySelectorAll("[data-exr]").forEach(b=>b.onclick=()=>exRange(b.dataset.exr));
+exRange("month");
+const exGet=()=>{ const a=$("exFrom").value, b=$("exTo").value; if(!a||!b||a>b) throw new Error("เลือกช่วงวันที่ให้ถูกต้อง"); return [a,b]; };
+const r2=(v,n=3)=>v==null||!Number.isFinite(+v)?null:+(+v).toFixed(n);
+$("btnExXlsx").onclick=async()=>{ const btn=$("btnExXlsx");
+  try{ const [a,b]=exGet(); btn.disabled=true; exMsg("⏳ กำลังเตรียมไฟล์ Excel…");
+    await loadXLSX(); await loadAll();
+    const inR=r=>{ const d=dayOf(r); return d>=a&&d<=b; };
+    const list=rows.filter(inR);
+    // 1) รายรอบ
+    const H1=["วันที่ (ตัดยอด)","วันที่บันทึก","เวลา","เหตุการณ์","ทีม/กะ",...(METERS?["52G","IDF 160T","Refine 9N","ACB5N"]:["kWH- (ขาย)","kWH+ (รับ)"]),"มิเตอร์สุทธิ kWh","ขาย MWh","ชม.","เฉลี่ย MW","รับเข้า MWh","เหตุผล",...(METERS?[]:["STG1 MW","STG2 MW","รวม STG MW","ลูกหีบ rpm"]),"รูป"];
+    const A1=[H1, ...list.map(r=>{ const ev=r.manual?"ยอดยกมา":evOf(r)==="stop"?"หยุดขายไฟ":evOf(r)==="start"?"เริ่มขายไฟ":"";
+      return [dayOf(r),r.rec_date,r.rec_time,ev,r.manual?"":teamTxt(r.shift||""),
+        ...(METERS?["m_52g","m_idf","m_ref","m_acb"].map(k=>r[k]!=null?+r[k]:null):[r2(r.meter_kwh,0),r2(r.kwh_import,0)]),
+        r.manual?null:r2(r.meter_kwh,0), r2(r.mwh), r2(r.hrs,2), r2(r.mw,2), r2(r.imp), r.import_reason||"",
+        ...(METERS?[]:[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,r.mill_rpm!=null?+r.mill_rpm:null]),
+        (r.images||[]).join(" ")]; })];
+    // 2) รายวัน
+    const byDay=totalsBy(dayOf), days=[]; for(let d=a; d<=b; d=addDays(d,1)) days.push(d);
+    let acc=0; const A2=[["วันที่","ขาย MWh","เป้า MWh","% เป้า","ชม.ที่มีข้อมูล","เฉลี่ย MW","สะสม MWh","รับเข้า MWh"],
+      ...days.map(d=>{ const x=byDay[d]||{mwh:0,hrs:0,imp:0}; acc+=x.mwh; return [d,r2(x.mwh),TARGET_DAY,r2(x.mwh/TARGET_DAY*100,1),r2(x.hrs,2),x.hrs?r2(x.mwh/x.hrs,2):null,r2(acc),r2(x.imp)]; })];
+    A2.push(["รวม",r2(acc),r2(days.length*TARGET_DAY,2),r2(acc/(days.length*TARGET_DAY)*100,1),null,null,null,r2(days.reduce((s,d)=>s+((byDay[d]||{}).imp||0),0))]);
+    // 3) รายเดือน
+    const mon={}; for(const d of days){ const ym=d.slice(0,7), x=byDay[d]||{mwh:0,hrs:0,imp:0}; const m=mon[ym]||(mon[ym]={n:0,mwh:0,hrs:0,imp:0}); m.n++; m.mwh+=x.mwh; m.hrs+=x.hrs; m.imp+=x.imp; }
+    const A3=[["เดือน","จำนวนวัน","ขาย MWh","เป้า MWh","% เป้า","เฉลี่ย MWh/วัน","เฉลี่ย MW","รับเข้า MWh"],
+      ...Object.entries(mon).map(([ym,m])=>[monthName(ym),m.n,r2(m.mwh),r2(m.n*TARGET_DAY,2),r2(m.mwh/(m.n*TARGET_DAY)*100,1),r2(m.mwh/m.n),m.hrs?r2(m.mwh/m.hrs,2):null,r2(m.imp)])];
+    // 4) เช็คชื่อ
+    const {data:att,error}=await sb.from(ATT).select("*").gte("att_date",a).lte("att_date",b).order("att_date").order("shift_start");
+    if(error) throw error;
+    const A4=[["วันที่","เริ่มกะ","รหัส","ชื่อ","สถานะ","หมายเหตุ","ผู้เช็ค"],...(att||[]).map(x=>[x.att_date,x.shift_start,x.emp_id,x.emp_name,x.status,x.note||x.remark||"",x.checked_by||""])];
+    const wb=XLSX.utils.book_new(), add=(aoa,n,w)=>{ const ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=aoa[0].map((h,i)=>({wch:(w&&w[i])||Math.max(10,String(h).length+2)})); XLSX.utils.book_append_sheet(wb,ws,n); };
+    add(A1,"รายรอบ"); add(A2,"รายวัน"); add(A3,"รายเดือน"); add(A4,"เช็คชื่อ",[12,10,10,28,10,20,24]);
+    XLSX.writeFile(wb,`${PLANT_TAG}_${a}_ถึง_${b}.xlsx`);
+    exMsg(`✅ ดาวน์โหลดแล้ว: ${list.length} รอบ · ${days.length} วัน · เช็คชื่อ ${(att||[]).length} รายการ`,"ok");
+  }catch(e){ exMsg("❌ "+(e.message||e),"bad"); } btn.disabled=false; };
+const loadZip=()=>window.JSZip?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement("script");
+  sc.src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"; sc.onload=ok; sc.onerror=()=>no(new Error("โหลดตัวทำไฟล์ zip ไม่ได้")); document.head.appendChild(sc); });
+$("btnExZip").onclick=async()=>{ const btn=$("btnExZip");
+  try{ const [a,b]=exGet(); await loadAll();
+    const list=rows.filter(r=>!r.manual&&r.mw!=null&&dayOf(r)>=a&&dayOf(r)<=b);
+    if(!list.length) throw new Error("ไม่มีรอบที่บันทึกในช่วงนี้");
+    if(list.length>400) throw new Error(`มี ${list.length} รอบ มากเกินไป — เลือกช่วงให้สั้นลง (ไม่เกิน ~30 วัน)`);
+    btn.disabled=true; await loadZip(); const zip=new JSZip();
+    for(let i=0;i<list.length;i++){ const r=list[i]; exMsg(`⏳ กำลังสร้าง Report ${i+1}/${list.length} (${dmy(r.rec_date).slice(0,5)} ${r.rec_time})…`);
+      const out=await makeReport(r.rec_date,r.rec_time,{silent:true}); if(out) zip.file(out.name,out.blob); }
+    exMsg("⏳ กำลังรวมไฟล์ zip…");
+    const blob=await zip.generateAsync({type:"blob"}), u=URL.createObjectURL(blob), el=document.createElement("a");
+    el.href=u; el.download=`Report_${PLANT_TAG}_${a}_ถึง_${b}.zip`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+    exMsg(`✅ ดาวน์โหลดแล้ว: Report ${list.length} รูป`,"ok");
+  }catch(e){ exMsg("❌ "+(e.message||e),"bad"); } btn.disabled=false; };
 // ---------- นำเข้าไฟล์ SCADA (52A Daily Report .xlsx / Measuring Data Log .csv) ----------
 let impRows=[];
 const loadXLSX=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement("script");
