@@ -1026,15 +1026,18 @@ async function makeReport(d,t,opt={}){
   const GY=Y(490,528), GH=Y(390,352), GW=800;
   box(40,GY,GW,GH,"#fff"); txt(KPI_MW?"MW รายชั่วโมง":`MW รายชั่วโมง · เป้า ${TARGET_HR} MW`,64,GY+50,32,MUT,"600");
   if(CMP){ // แถบ STG1 / STG2 / รวม / รอบลูกหีบ
-    const BY=TY+TH+16, BH=GY-16-BY, segW=(W-80)/4; box(40,BY,W-80,BH,"#fff");
+    const BY=TY+TH+16, BH=GY-16-BY, segW=(W-80)/5; box(40,BY,W-80,BH,"#fff");
     const mill=r.mill_rpm!=null?+r.mill_rpm:null, tot=(r.stg1_mw!=null||r.stg2_mw!=null)?(r.stg1_mw||0)+(r.stg2_mw||0):null;
+    // โหลดโรงงาน ≈ STG รวม − ขายไฟเฉลี่ยรอบนี้ + ไฟรับเข้าเฉลี่ย (ถ้ามี)
+    const load = tot!=null && r.mw!=null ? tot - r.mw + (r.imp>0&&r.hrs>0 ? r.imp/r.hrs : 0) : null;
     const seg=[["⚡ STG1",r.stg1_mw!=null?f(r.stg1_mw,2):"–","MW",INK],["⚡ STG2",r.stg2_mw!=null?f(r.stg2_mw,2):"–","MW",INK],["รวม STG",tot!=null?f(tot,2):"–","MW","#0b6bcb"],
+      ["🏭 โหลด",load!=null?f(load,2):"–","MW","#7c3aed"],
       ["⚙️ ลูกหีบ",mill==null?"–":mill===0?"หยุดหีบ":f(mill,0),mill==null||mill===0?"":"rpm",mill===0?BAD:(mill!=null&&(mill<500||mill>1000)?IMP:INK)]];
     seg.forEach(([lb,v,u,c],i)=>{ const x=40+i*segW, my=BY+BH/2+14;
       if(i) { g.fillStyle="#e3e8ee"; g.fillRect(x,BY+14,2,BH-28); }
-      txt(lb,x+24,my,26,MUT,"600");
-      txt(v,x+segW-24-(u?(g.font=`600 24px ${FONT}`,g.measureText(" "+u).width):0),my+2,44,c,"700","right");
-      if(u) txt(u,x+segW-24,my,24,MUT,"600","right"); }); }
+      txt(lb,x+20,my,22,MUT,"600");
+      txt(v,x+segW-18-(u?(g.font=`600 22px ${FONT}`,g.measureText(" "+u).width):0),my+2,38,c,"700","right");
+      if(u) txt(u,x+segW-18,my,22,MUT,"600","right"); }); }
   const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
   const cx=56,cy=GY+GH-48,ch=Y(240,210),cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
   const hline=(v,col,lb)=>{ const yy=cy-ch*(v/maxV); g.strokeStyle=col; g.setLineDash([10,8]); g.lineWidth=3; g.beginPath(); g.moveTo(cx,yy); g.lineTo(cx+GW-32,yy); g.stroke(); g.setLineDash([]); };
