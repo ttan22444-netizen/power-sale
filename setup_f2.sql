@@ -28,3 +28,7 @@ alter table public.power_sale_f2_manual enable row level security;
 create policy "psm2_read" on public.power_sale_f2_manual for select to anon using (true);
 create policy "psm2_insert" on public.power_sale_f2_manual for insert to anon with check (true);
 create policy "psm2_update" on public.power_sale_f2_manual for update to anon using (true) with check (true);
+
+-- (16 ธ.ค. 2026) F2 ค่าหน้าเครื่อง ทุกรอบ 1 ชม.: รอบลูกหีบ, ไอดี (°C, kg/cm²), ไอเสีย (kg/cm²), Gen2 ขดลวด (°C)
+alter table public.power_sale_f2 add column if not exists mill_rpm numeric, add column if not exists st_in_temp numeric,
+  add column if not exists st_in_press numeric, add column if not exists st_ex_press numeric, add column if not exists gen_temp numeric;
