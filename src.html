@@ -148,7 +148,7 @@
       <div id="procBox">
         <div class="step"><span class="no">3</span> ค่าหน้าเครื่อง TG + รอบลูกหีบ</div>
         <div class="mtrGrid">
-          <div><label>⚙️ รอบลูกหีบ (rpm)</label><input id="p_mill" inputmode="decimal" placeholder="500–1000 · หยุดหีบใส่ 0"></div>
+          <div><label>⚙️ รอบลูกหีบ (rpm)</label><input id="p_mill" inputmode="decimal" placeholder="2000–8000 · หยุดหีบใส่ 0"></div>
           <div><label>🌡️ Gen2 ขดลวด (°C)</label><input id="p_gen" inputmode="decimal" placeholder="°C"><small class="kwhLbl">เตือน ≥ 120 °C · สูงสุด 155 °C (ฉนวน Class F)</small></div>
           <div><label>🔥 อุณหภูมิไอดี (°C)</label><input id="p_tin" inputmode="decimal" placeholder="°C"></div>
           <div><label>⬇️ แรงดันไอดี (kg/cm²)</label><input id="p_pin" inputmode="decimal" placeholder="kg/cm²"></div>
@@ -723,9 +723,10 @@ function evaluate(out){
   aiMsg(note,"ok"); checkSave();
 }
 // ---------- ค่าหน้าเครื่อง (F2): รอบลูกหีบ / ไอดี / ไอเสีย / Gen2 — บังคับรอบปัจจุบัน (ย้อนหลังเกิน 3 ชม. ไม่บังคับ) ----------
+const MILL2_LO = 2000, MILL2_HI = 8000; // F2 รอบลูกหีบปกติ
 const GEN_WARN = 120, GEN_LIMIT = 155; // °C ขดลวด Gen (ฉนวน Class F) — แก้ได้ตามคู่มือ TG2
 const PROC = [ // max = เกินนี้บันทึกไม่ได้ (พิมพ์ผิดแน่นอน)
-  {k:"mill_rpm",   id:"p_mill", nm:"รอบลูกหีบ",       u:"rpm",    max:1500, d:0},
+  {k:"mill_rpm",   id:"p_mill", nm:"รอบลูกหีบ",       u:"rpm",    max:10000, d:0},
   {k:"gen_temp",   id:"p_gen",  nm:"Gen2 ขดลวด",      u:"°C",     max:200,  d:1},
   {k:"st_in_temp", id:"p_tin",  nm:"อุณหภูมิไอดี",    u:"°C",     max:600,  d:1},
   {k:"st_in_press",id:"p_pin",  nm:"แรงดันไอดี",      u:"kg/cm²", max:120,  d:2},
@@ -745,7 +746,7 @@ function evalProc(){
   if(bad.length){ show("❌ "+bad.map(p=>`${p.nm} ${v[p.k]} ${p.u}`).join(", ")+" สูงผิดปกติ — ตรวจอีกครั้ง","bad"); return; }
   if(v.st_ex_press>=v.st_in_press){ show("❌ แรงดันไอเสียต้องน้อยกว่าแรงดันไอดี — ตรวจอีกครั้ง","bad"); return; }
   const w=[];
-  if(v.mill_rpm>0 && (v.mill_rpm<500||v.mill_rpm>1000)) w.push(`⚠️ รอบลูกหีบ ${f(v.mill_rpm,0)} rpm นอกช่วงปกติ 500–1000`);
+  if(v.mill_rpm>0 && (v.mill_rpm<MILL2_LO||v.mill_rpm>MILL2_HI)) w.push(`⚠️ รอบลูกหีบ ${f(v.mill_rpm,0)} rpm นอกช่วงปกติ ${MILL2_LO}–${MILL2_HI}`);
   if(v.gen_temp>=GEN_LIMIT) w.push(`🚨 Gen2 ขดลวด ${f(v.gen_temp,1)} °C เกินขีดจำกัด ${GEN_LIMIT} °C — แจ้งหัวหน้าทันที`);
   else if(v.gen_temp>=GEN_WARN) w.push(`⚠️ Gen2 ขดลวด ${f(v.gen_temp,1)} °C สูง (เตือน ≥ ${GEN_WARN} °C) — เฝ้าดู`);
   proc=v;
@@ -1086,7 +1087,7 @@ async function makeReport(d,t,opt={}){
   if(METERS){ // แถบ ลูกหีบ / ไอดี / ไอเสีย / Gen2
     const BY=TY+TH+16, BH=GY-16-BY, segW=(W-80)/5; box(40,BY,W-80,BH,"#fff");
     const n=(k,d)=>r[k]==null?"–":f(+r[k],d), mill=r.mill_rpm!=null?+r.mill_rpm:null, gt=r.gen_temp!=null?+r.gen_temp:null;
-    const seg=[["⚙️ ลูกหีบ",mill==null?"–":mill===0?"หยุดหีบ":f(mill,0),mill==null||mill===0?"":"rpm",mill===0?BAD:(mill!=null&&(mill<500||mill>1000)?IMP:INK)],
+    const seg=[["⚙️ ลูกหีบ",mill==null?"–":mill===0?"หยุดหีบ":f(mill,0),mill==null||mill===0?"":"rpm",mill===0?BAD:(mill!=null&&(mill<MILL2_LO||mill>MILL2_HI)?IMP:INK)],
       ["🔥 ไอดี",n("st_in_temp",1),"°C",INK],["⬇️ ไอดี",n("st_in_press",2),"kg/cm²",INK],["⬆️ ไอเสีย",n("st_ex_press",2),"kg/cm²",INK],
       ["🌡️ Gen2",n("gen_temp",1),"°C",gt==null?INK:gt>=GEN_LIMIT?BAD:gt>=GEN_WARN?IMP:GOOD]];
     seg.forEach(([lb,v,u,c],i)=>{ const x=40+i*segW, my=BY+BH/2+14;
