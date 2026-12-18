@@ -40,6 +40,11 @@ for (key, name, rp, col), att in zip(PL, atts):
         if x["st"] in ("มา","สาย"): L.append(f"✅ {x['name']}" + (" (สาย)" if x["st"]=="สาย" else ""))
         elif x["st"]: L.append(f"❌ {x['name']} ({x['st']})")
         else: L.append(f"⏳ {x['name']} (ยังไม่เช็ค)")
+    by = next((x["by"] for x in rows if x["by"]), None)
+    if by:
+        ROLE = {"Unit Head":"หัวหน้ากะ","Team Leader":"หัวหน้าชุด","Operator":"Operator","Temporary":"ชั่วคราว"}
+        bp = next((q for q in r["people"] if q["name"].replace(" ","") == by.replace(" ","")), None)
+        L.append(f"ผู้เช็ค: {by}" + (f" ({ROLE.get(bp['role'], bp['role'])})" if bp else ""))
     parts.append("\n".join(L))
     if not shift_txt: shift_txt = f"{rows[0]['sh']} {rows[0]['tin'][:2]}–{'24' if rows[0]['tout']=='00:00' else rows[0]['tout'][:2]}"
 dd = f"{d[8:]}/{d[5:7]}/{d[:4]}"
