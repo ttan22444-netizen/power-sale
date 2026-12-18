@@ -2,7 +2,7 @@
 ใช้: python3 tools/temp_report.py <วันที่ YYYY-MM-DD> <กะเริ่ม HH:MM> <att_f2.json> <att_f3.json>
   att_*.json = รายการ [{"emp_id":"..","status":"มา|สาย|ลา|ขาด","checked_by":".."}] ของวันที่นั้น (จาก Supabase)
 พิมพ์ JSON {"subject":..,"html":..,"text":..}"""
-import json, sys, pathlib
+import json, sys, pathlib, re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BASE = "https://ttan22444-netizen.github.io/power-sale/temp.html"
 CREWS = [("07:00",7,16,["กะA"],"กะเช้า"),("07:00",6,16,["กะAH"],"กะเช้า"),("07:00",7,19,["กะAC","กะACH"],"กะเช้า"),
@@ -13,8 +13,10 @@ COL = {"มา":"#14864a","สาย":"#b7791f","ลา":"#2563eb","ขาด":"
 hh = lambda h: f"{h%24:02d}:00"
 d, start = sys.argv[1], sys.argv[2]
 atts = [json.load(open(p, encoding="utf-8")) for p in sys.argv[3:5]]
-html, text, flags = [], [], []
+nick = lambda n: re.sub(r"^(นาย|นางสาว|นาง|น\.ส\.)\s*", "", n).split(" ")[0]
+parts, subj = [], []
 for (key, name, rp, col), att in zip(PL, atts):
+    plant = "โรง 2" if key == "f2" else "โรง 3"
     r = json.loads((ROOT/rp).read_text(encoding="utf-8")); sc = r["sched"].get(d, {})
     A = {str(a["emp_id"]): a for a in att}
     rows = []
@@ -23,26 +25,28 @@ for (key, name, rp, col), att in zip(PL, atts):
         c = next((c for c in CREWS if sc.get(p["id"]) in c[3]), None)
         if not c or c[0] != start: continue
         a = A.get(str(p["id"]), {})
-        rows.append((p["name"], p["id"], "ทีม "+p["crew"].replace("กะ",""), hh(c[1]), hh(c[2]), a.get("status"), a.get("checked_by"), c[4]))
-    link = f"{BASE}?p={key}&d={d}&s={start}"
+        rows.append(dict(name=p["name"], team="ทีม "+p["crew"].replace("กะ",""), tin=hh(c[1]), tout=hh(c[2]), st=a.get("status"), by=a.get("checked_by"), sh=c[4]))
+    head = f"🏭 {plant} ({name})"
     if not rows:
-        html.append(f'<h3 style="color:{col}">{name}</h3><p>ไม่มีพนักงานชั่วคราวเข้ากะนี้</p>'); text.append(f"{name}: ไม่มีพนักงานชั่วคราวเข้ากะนี้"); continue
-    pres = [x for x in rows if x[5] in ("มา","สาย")]; miss = [x for x in rows if x[5] and x[5] not in ("มา","สาย")]; wait = [x for x in rows if not x[5]]
-    if len(wait) == len(rows): s, sc_ = f"⏳ ยังไม่เช็คชื่อ · ชั่วคราว {len(rows)} คน", "#6b7684"
-    elif not miss and not wait: s, sc_ = f"✅ มาครบ {len(pres)}/{len(rows)} คน", "#14864a"
+        parts.append(f"{head}\nไม่มีพนักงานชั่วคราวเข้ากะนี้"); subj.append(f"{plant} ไม่มีชั่วคราว"); continue
+    pres = [x for x in rows if x["st"] in ("มา","สาย")]; miss = [x for x in rows if x["st"] and x["st"] not in ("มา","สาย")]; wait = [x for x in rows if not x["st"]]
+    n = len(rows)
+    if len(wait) == n: res = f"⏳ ยังไม่เช็คชื่อ (ชั่วคราว {n} คน)"; subj.append(f"{plant} ยังไม่เช็คชื่อ")
+    elif not miss and not wait: res = f"✅ มาครบ {len(pres)}/{n} คน"; subj.append(f"{plant} ครบ {len(pres)}/{n}")
     else:
-        s = f"❌ มา {len(pres)}/{len(rows)} คน" + (" · ขาด/ลา: "+", ".join(f"{x[0]} ({x[5]})" for x in miss) if miss else "") + (f" · ยังไม่เช็ค {len(wait)}" if wait else ""); sc_ = "#c0392b"
-    flags.append("ครบ" if sc_=="#14864a" else "ยังไม่เช็ค" if sc_=="#6b7684" else "ขาด")
-    teams = ", ".join(sorted({x[2] for x in rows}))
-    by = next((x[6] for x in rows if x[6]), None)
-    tr = "".join(f'<tr><td style="padding:6px 8px;border-bottom:1px solid #e2e6ea">{x[0]}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e6ea">{x[1]}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e6ea">{x[2]}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e6ea">{x[3]}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e6ea">{x[4]}</td><td style="padding:6px 8px;border-bottom:1px solid #e2e6ea;font-weight:700;color:{COL.get(x[5],"#6b7684")}">{x[5] or "ยังไม่เช็ค"}</td></tr>' for x in rows)
-    html.append(f'''<h3 style="color:{col};margin:18px 0 6px">{name} · {rows[0][7]} {start} · {teams}</h3>
-<div style="background:#f4f6f8;padding:8px 10px;border-radius:8px;font-weight:700;color:{sc_}">{s}</div>
-<table style="border-collapse:collapse;margin-top:6px;font-size:14px"><tr style="color:#6b7684;text-align:left"><th style="padding:6px 8px">ชื่อ–นามสกุล</th><th style="padding:6px 8px">รหัส</th><th style="padding:6px 8px">ทีม</th><th style="padding:6px 8px">เข้า</th><th style="padding:6px 8px">ออก</th><th style="padding:6px 8px">สถานะ</th></tr>{tr}</table>
-<p style="font-size:13px;color:#6b7684">{"ผู้เช็ค: "+by+" · " if by else ""}<a href="{link}">เปิดรายงาน (บันทึกรูป / Excel)</a></p>''')
-    text.append(f"{name} {rows[0][7]} {start} · {teams}\n{s}\n" + "\n".join(f"- {x[0]} ({x[1]}) {x[2]} เข้า {x[3]} ออก {x[4]} — {x[5] or 'ยังไม่เช็ค'}" for x in rows) + f"\nรายงาน: {link}")
+        res = f"❌ ไม่ครบ มา {len(pres)}/{n} คน" + (f" · ขาด {len(miss)} คน" if miss else "") + (f" · ยังไม่เช็ค {len(wait)} คน" if wait else "")
+        subj.append(f"{plant} ขาด " + ", ".join(f"{nick(x['name'])}({x['st']})" for x in miss) if miss else f"{plant} ยังเช็คไม่ครบ")
+    teams = ", ".join(sorted({x["team"] for x in rows}))
+    lines = [f"{head}", f"{rows[0]['sh']} · {teams} · เข้า {rows[0]['tin']} ออก {rows[0]['tout']}", res, ""]
+    for x in rows:
+        mark = " ❗" if x["st"] and x["st"] not in ("มา","สาย") else ""
+        tm = "" if (x["tin"], x["tout"]) == (rows[0]["tin"], rows[0]["tout"]) else f" (เข้า {x['tin']} ออก {x['tout']})"
+        lines.append(f"• {x['name']}{tm} — {x['st'] or 'ยังไม่เช็ค'}{mark}")
+    by = next((x["by"] for x in rows if x["by"]), None)
+    if by: lines += ["", f"ผู้เช็คชื่อ: {by}"]
+    parts.append("\n".join(lines))
 dd = f"{d[8:]}/{d[5:7]}/{d[:4]}"
-tag = "ขาด" if "ขาด" in flags else "ยังไม่เช็ค" if "ยังไม่เช็ค" in flags else "ครบ"
-subject = f"[ชั่วคราว {tag}] รายงานพนักงานชั่วคราว {dd} กะ {start} (F2+F3)"
-body = f'<div style="font-family:Tahoma,sans-serif;color:#1d2430"><h2 style="margin:0">👷 รายงานการมาทำงาน พนักงานชั่วคราว</h2><div style="color:#6b7684">วันที่ {dd} · กะเริ่ม {start} · เวลาเข้า–ออกตามตารางกะ</div>{"".join(html)}<p style="font-size:12px;color:#9aa5b1">ส่งอัตโนมัติจากเว็บขายไฟ F2/F3</p></div>'
-print(json.dumps({"subject": subject, "html": body, "text": f"รายงานพนักงานชั่วคราว {dd} กะ {start}\n\n" + "\n\n".join(text)}, ensure_ascii=False))
+subject = f"ชั่วคราว {dd[:5]} กะ {start} | " + " | ".join(subj)
+line = "━━━━━━━━━━━━━━━━"
+text = f"รายงานพนักงานชั่วคราว\nวันที่ {dd} · กะเริ่ม {start}\n(เวลาเข้า–ออกตามตารางกะ)\n\n{line}\n" + f"\n{line}\n".join(parts) + f"\n{line}\n\nส่งอัตโนมัติจากเว็บขายไฟ"
+print(json.dumps({"subject": subject, "text": text}, ensure_ascii=False))

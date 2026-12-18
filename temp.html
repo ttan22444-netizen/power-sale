@@ -112,7 +112,7 @@ const fname=ext=>`ชั่วคราว_${PLANTS[plant].name.replace(/\s/g,""
 function textReport(){
   const P=PLANTS[plant];
   return `รายงานการมาทำงาน พนักงานชั่วคราว\n${P.co} · ${P.name} · วันที่ ${dmy($("d").value)}\n\n`+shown().map(g=>`${g.name} ${g.start}\n${sumOf(g).t}\n`+
-    g.list.map((x,i)=>`${i+1}. ${x.name} (${x.id}) ${x.team} เข้า ${x.tin} ออก ${x.tout} — ${x.status||"ยังไม่เช็ค"}`).join("\n")).join("\n\n")+`\n\nดูรายงาน: ${location.origin+location.pathname}?p=${plant}&d=${$("d").value}${$("s").value?"&s="+$("s").value:""}`;
+    g.list.map((x,i)=>`${i+1}. ${x.name} (${x.id}) ${x.team} เข้า ${x.tin} ออก ${x.tout} — ${x.status||"ยังไม่เช็ค"}`).join("\n")).join("\n\n");
 }
 async function makePng(){
   const P=PLANTS[plant], G=shown(), S=2, W=1100, rowH=46;
