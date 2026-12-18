@@ -600,14 +600,14 @@ $("btnManual").onclick=()=>{
   if(!photo) return aiMsg("❌ ถ่ายรูปจอก่อน (ใช้เป็นหลักฐาน) แล้วค่อยกด ✔️ ตรวจตัวเลข","bad");
   const d=$("fDate").value, need=`${d.slice(5,7)}-${d.slice(8)} ${fT()}`, mi=numIn("fMinus"), pl=numIn("fPlus");
   if(!Number.isFinite(mi)||!Number.isFinite(pl)) return aiMsg("❌ พิมพ์ kWH- และ kWH+ ให้ครบ (ตัวเลขเต็ม ไม่มีทศนิยม)","bad");
-  if(String(mi).length<6||String(pl).length<6) return aiMsg("❌ ตัวเลขสั้นผิดปกติ ตรวจกับรูปอีกครั้ง","bad");
   evaluate({quality:"ok",manual:true,rows:[{hour:need,kwh_minus:mi,kwh_plus:pl,confident:true}]});
 };
 function prevRow(t){ return [...rows].reverse().find(r=>!r.manual && ts(r)<t && r.id!==editingId); }
 function nextRow(t){ return rows.find(r=>!r.manual && ts(r)>t && r.id!==editingId); }
 // รอบที่เลยเวลาแล้ว (เกิน 30 นาที) แต่ยังไม่บันทึก — นับตั้งแต่บันทึกแรกของฤดู
-const MISS_GRACE = 30*60e3;
+const MISS_GRACE = 30*60e3, SHOW_MISSING = false;
 function missingSlots(from,to){
+  if(!SHOW_MISSING) return []; // ผู้ใช้ไม่ต้องการเตือนรอบที่ลืมกรอก (18 ธ.ค. 2026)
   const real=rows.filter(r=>!r.manual); if(!real.length) return [];
   const first=Math.min(...real.map(ts)), have=new Set(real.map(r=>r.rec_date+" "+r.rec_time));
   const a=Math.max(from,first), b=Math.min(to,Date.now()-MISS_GRACE), out=[], sw=stopWindows();
@@ -673,12 +673,8 @@ function evalStg(){
     stg={}; show("📝 รอบย้อนหลัง — ไม่ต้องใส่ STG / รอบลูกหีบ (ข้ามขั้นนี้ได้เลย)","info"); return checkSave(); }
   if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ Power Management ด้วย)":""}`,"info"); return checkSave(); }
   if(needPhoto){ show("📷 ถ่ายรูปจอ Power Management ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
-  if(mill>1500){ show("❌ รอบลูกหีบ "+mill+" rpm สูงผิดปกติ (ปกติ 500–1000) — ตรวจอีกครั้ง","bad"); return checkSave(); }
-  const millWarn = mill>0 && (mill<500||mill>1000) ? `\n⚠️ รอบลูกหีบ ${f(mill,0)} rpm อยู่นอกช่วงปกติ 500–1000 — ตรวจอีกครั้ง (ถ้าถูกต้อง บันทึกได้)` : "";
-  const bad=[["STG1",s1],["STG2",s2]].filter(([n,v])=>v<0||v>25000);
-  if(bad.length){ show(`❌ ${bad.map(x=>x[0]+" "+x[1].toLocaleString()+" kW").join(", ")} ผิดปกติ (ใส่เป็น kW เช่น 13231.3) — ตรวจอีกครั้ง`,"bad"); return checkSave(); }
   stg={stg1:s1,stg2:s2,mill};
-  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ${mill===0?"ลูกหีบ: หยุดหีบ (0 rpm)":"ลูกหีบ "+f(mill,0)+" rpm"}${millWarn}`,millWarn?"bad":"ok");
+  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ${mill===0?"ลูกหีบ: หยุดหีบ (0 rpm)":"ลูกหีบ "+f(mill,0)+" rpm"}`,"ok");
   checkSave();
 }
 ["fStg1","fStg2","fMill"].forEach(id=>$(id).addEventListener("input",evalStg));
@@ -708,19 +704,11 @@ function evaluate(out){
   let note=`${manual?"✅ ตัวเลขที่พิมพ์ผ่านการตรวจ":"✅ อ่านได้"}: แถว [${need}]\nkWH- = ${minus.toLocaleString()} · kWH+ = ${plus.toLocaleString()}`;
   if(prev){
     const mwh=(minus-prev.meter_kwh)/1000, h=(t-ts(prev))/3.6e6, mw=h>0?mwh/h:0;
-    if(minus<prev.meter_kwh) return bad(`❌ kWH- (${minus.toLocaleString()}) น้อยกว่าครั้งก่อน ${prev.rec_time} (${(+prev.meter_kwh).toLocaleString()})\nตัวเลขหรือเวลาอาจผิด`);
-    if(mw>MAX_MW) return bad(`❌ ได้ ${f(mwh,3)} MWh ใน ${f(h,1)} ชม. = ${f(mw,2)} MW เกิน ${MAX_MW} MW ผิดปกติ\nตัวเลขหรือเวลาอาจอ่านผิด`);
     note+=`\nรอบนี้ขาย ${f(mwh,3)} MWh ใน ${f(h,1)} ชม. (เฉลี่ย ${f(mw,2)} MW) · เป้า ${f(h*TARGET_HR,1)} MWh`;
     const imp=prev.kwh_import!=null?(plus-prev.kwh_import)/1000:0;
-    if(imp<0) return bad(`❌ kWH+ น้อยกว่าครั้งก่อน ตัวเลขอาจอ่านผิด`);
     $("reasonBox").style.display = imp>0 ? "" : "none";
-    if(imp>0) note+=`\n⚠️ มีไฟรับเข้า ${f(imp,3)} MWh — เลือกเหตุผลด้านล่าง`;
+    if(imp>0) note+=`\nมีไฟรับเข้า ${f(imp,3)} MWh — เลือกเหตุผลด้านล่าง`;
   } else { note+="\n(ไม่มีค่าก่อนหน้าให้เทียบ)"; $("reasonBox").style.display="none"; }
-  const nx=nextRow(t);
-  if(nx){ const h2=(ts(nx)-t)/3.6e6, mw2=h2>0?(nx.meter_kwh-minus)/1000/h2:0;
-    if(minus>nx.meter_kwh) return bad(`❌ kWH- (${minus.toLocaleString()}) มากกว่ารอบถัดไป ${nx.rec_time} (${(+nx.meter_kwh).toLocaleString()})\nตัวเลขหรือเวลาอาจผิด`);
-    if(nx.kwh_import!=null && plus>nx.kwh_import) return bad(`❌ kWH+ มากกว่ารอบถัดไป ${nx.rec_time} ตัวเลขอาจอ่านผิด`);
-    if(mw2>MAX_MW) return bad(`❌ ช่วงนี้ → รอบถัดไป ${nx.rec_time} ได้ ${f(mw2,2)} MW เกิน ${MAX_MW} MW ผิดปกติ\nตัวเลขหรือเวลาอาจผิด`); }
   $("confirmRow").style.display=""; $("fConfirm").checked=false; $("confirmRowTime").textContent=fT();
   ai={minus,plus,raw:out}; if(manual) setManual(false), $("manualRow").style.display="none"; $("fMinus").value=minus.toLocaleString(); $("fPlus").value=plus.toLocaleString();
   aiMsg(note,"ok"); checkSave();
@@ -745,15 +733,9 @@ function evalProc(){
   if((backfill||editingId) && PROC.every(blank)){ proc={}; show(backfill?"📝 รอบย้อนหลัง — ไม่ต้องใส่ค่าหน้าเครื่อง (ข้ามได้)":"","info"); return; }
   const miss=PROC.filter(p=>!Number.isFinite(v[p.k]));
   if(miss.length){ show("กรอกให้ครบ: "+miss.map(p=>p.nm).join(", "),"info"); return; }
-  const bad=PROC.filter(p=>v[p.k]>p.max);
-  if(bad.length){ show("❌ "+bad.map(p=>`${p.nm} ${v[p.k]} ${p.u}`).join(", ")+" สูงผิดปกติ — ตรวจอีกครั้ง","bad"); return; }
-  if(v.st_ex_press>=v.st_in_press){ show("❌ แรงดันไอเสียต้องน้อยกว่าแรงดันไอดี — ตรวจอีกครั้ง","bad"); return; }
   const w=[];
-  if(v.mill_rpm>0 && (v.mill_rpm<MILL2_LO||v.mill_rpm>MILL2_HI)) w.push(`⚠️ รอบลูกหีบ ${f(v.mill_rpm,0)} rpm นอกช่วงปกติ ${MILL2_LO}–${MILL2_HI}`);
-  if(v.gen_temp>=GEN_LIMIT) w.push(`🚨 Gen2 ขดลวด ${f(v.gen_temp,1)} °C เกินขีดจำกัด ${GEN_LIMIT} °C — แจ้งหัวหน้าทันที`);
-  else if(v.gen_temp>=GEN_WARN) w.push(`⚠️ Gen2 ขดลวด ${f(v.gen_temp,1)} °C สูง (เตือน ≥ ${GEN_WARN} °C) — เฝ้าดู`);
   proc=v;
-  show(`ลูกหีบ <b>${v.mill_rpm===0?"หยุดหีบ":f(v.mill_rpm,0)+" rpm"}</b> · Gen2 <b>${f(v.gen_temp,1)} °C</b>\nไอดี <b>${f(v.st_in_temp,1)} °C / ${f(v.st_in_press,2)} kg/cm²</b> · ไอเสีย <b>${f(v.st_ex_press,2)} kg/cm²</b>`+(w.length?"\n"+w.join("\n")+"\n(ถ้าถูกต้อง บันทึกได้)":""), w.length?"bad":"ok");
+  show(`ลูกหีบ <b>${v.mill_rpm===0?"หยุดหีบ":f(v.mill_rpm,0)+" rpm"}</b> · Gen2 <b>${f(v.gen_temp,1)} °C</b>\nไอดี <b>${f(v.st_in_temp,1)} °C / ${f(v.st_in_press,2)} kg/cm²</b> · ไอเสีย <b>${f(v.st_ex_press,2)} kg/cm²</b>`+(w.length?"\n"+w.join("\n"):""), "ok");
 }
 // ---------- โหมดกรอกมิเตอร์ (F2): ขายไฟ = 52G − (IDF 160T + Refine 9N + ACB5N) ----------
 let mtr=null;
@@ -770,33 +752,26 @@ function evalMeters(){
   const net=v.m_52g-v.m_idf-v.m_ref-v.m_acb, t=tsOf($("fDate").value,fT()), prev=prevRow(t);
   const store=Object.fromEntries(MTR.map(k=>[k,raw[k]]));
   const nmN={m_52g:"52G",m_idf:"IDF 160T",m_ref:"Refine 9N",m_acb:"ACB5N"}, nx=nextRow(t);
-  if(nx){ const nk=k=>nx[k]!=null?Math.round(nx[k]*MTR_MULT):null;
-    const up=MTR.filter(k=>nk(k)!=null&&v[k]>nk(k));
-    if(up.length){ $("reasonBox").style.display="none"; show(`❌ ${up.map(k=>nmN[k]).join(", ")} มากกว่ารอบถัดไป (${nx.rec_time}) — ตรวจตัวเลข/รอบเวลาอีกครั้ง`,"bad"); return checkSave(); }
-    const h2=(ts(nx)-t)/3.6e6, s2=MTR.every(k=>nk(k)!=null)?(nk("m_52g")-v.m_52g)-(nk("m_idf")-v.m_idf)-(nk("m_ref")-v.m_ref)-(nk("m_acb")-v.m_acb):nx.meter_kwh-net, mw2=h2>0?s2/1000/h2:0;
-    if(mw2>MAX_MW){ $("reasonBox").style.display="none"; show(`❌ ช่วงนี้ → รอบถัดไป (${nx.rec_time}) ได้ ${f(mw2,2)} MW เกิน ${MAX_MW} MW ผิดปกติ — ตรวจตัวเลขอีกครั้ง`,"bad"); return checkSave(); } }
   if(!prev){ mtr={...store,net,sale:0}; $("reasonBox").style.display="none"; show("✅ บันทึกได้ (รอบแรก ยังไม่มีค่าก่อนหน้าให้คำนวณ)","ok"); return checkSave(); }
   const nm={m_52g:"52G",m_idf:"IDF 160T",m_ref:"Refine 9N",m_acb:"ACB5N"}, h=(t-ts(prev))/3.6e6;
-  if(MTR.some(k=>prev[k]==null)){ show(`⚠️ รอบก่อนหน้า (${prev.rec_time}) ไม่มีเลขมิเตอร์ครบ 4 ตัว — คำนวณจากยอดสุทธิแทน`,"info"); }
+  if(MTR.some(k=>prev[k]==null)){ show(`รอบก่อนหน้า (${prev.rec_time}) ไม่มีเลขมิเตอร์ครบ 4 ตัว — คำนวณจากยอดสุทธิแทน`,"info"); }
   const pk=k=>prev[k]!=null?Math.round(prev[k]*MTR_MULT):null;
   const d=Object.fromEntries(MTR.map(k=>[k,pk(k)!=null?v[k]-pk(k):null]));
   const down=MTR.filter(k=>d[k]!=null&&d[k]<0);
-  if(down.length){ $("reasonBox").style.display="none"; show(`❌ ${down.map(k=>nm[k]).join(", ")} น้อยกว่ารอบก่อน (${prev.rec_time}) — เลขมิเตอร์ต้องเพิ่มขึ้นเสมอ ตรวจตัวเลขอีกครั้ง`,"bad"); return checkSave(); }
   const sale = MTR.every(k=>d[k]!=null) ? d.m_52g-d.m_idf-d.m_ref-d.m_acb : net-prev.meter_kwh, mw=h>0?sale/1000/h:0;
   mtr={...store,net,sale};
   const line=k=>d[k]!=null?`${nm[k]} ${d[k].toLocaleString()} kWh`:"";
   let t1=`ช่วง ${prev.rec_time} → ${fT()} (${f(h,1)} ชม.)\n${line("m_52g")}\nโหลด: ${[line("m_idf"),line("m_ref"),line("m_acb")].filter(Boolean).join(" · ")}\n`;
-  t1+= sale>=0 ? `<b>ขายไฟ ${f(sale/1000,3)} MWh · เฉลี่ย ${f(mw,2)} MW</b> (เป้า ${TARGET_HR} MW)` : `<b>⚠️ ติดลบ ${f(-sale/1000,3)} MWh = ดึงไฟเข้า</b> — เลือกเหตุผลด้านล่าง`;
-  if(mw>MAX_MW){ mtr=null; $("reasonBox").style.display="none"; show(t1+`\n❌ เกิน ${MAX_MW} MW ผิดปกติ — บันทึกไม่ได้ ตรวจเลขมิเตอร์/รอบเวลาอีกครั้ง`,"bad"); return checkSave(); }
-  if(mw>MW_WARN) t1+=`\n⚠️ เกิน ${MW_WARN} MW — ตรวจข้อมูลอีกครั้ง (ถ้าถูกต้อง บันทึกได้)`;
-  $("reasonBox").style.display = sale<0 ? "" : "none";
-  show(t1, sale<0||mw>MW_WARN ? "bad" : (mw>=TARGET_HR?"ok":"info")); checkSave();
+  t1+= sale>=0 ? `<b>ขายไฟ ${f(sale/1000,3)} MWh · เฉลี่ย ${f(mw,2)} MW</b> (เป้า ${TARGET_HR} MW)` : (down.length?`<b>ขายไฟ ${f(sale/1000,3)} MWh</b>`:`<b>ติดลบ ${f(-sale/1000,3)} MWh = ดึงไฟเข้า</b> — เลือกเหตุผลด้านล่าง`);
+  const needReason = sale<0 && !down.length; // ดึงไฟเข้าจริง (เลขมิเตอร์ไม่ลดลง) → ยังต้องเลือกเหตุผล
+  $("reasonBox").style.display = needReason ? "" : "none";
+  show(t1, mw>=TARGET_HR?"ok":"info"); checkSave();
 }
 if(METERS){
   MTR.forEach(k=>$(k).addEventListener("input",evalMeters));
   PROC.forEach(p=>$(p.id).addEventListener("input",()=>{ evalProc(); checkSave(); }));
   $("mtrBox").style.display=""; $("photoSteps").style.display="none";
-  $("fTimeLbl").textContent="รอบเวลา (ทุก 1 ชม.)"; $("reasonLbl").textContent="⚠️ ขายติดลบ (ดึงไฟเข้า) — เลือกเหตุผล";
+  $("fTimeLbl").textContent="รอบเวลา (ทุก 1 ชม.)"; $("reasonLbl").textContent="ขายติดลบ (ดึงไฟเข้า) — เลือกเหตุผล";
   $("impCard").style.display="none"; $("manCard").style.display=""; $("manDay").value=today(); $("saveNo").textContent="4"; $("thMeter").textContent="สุทธิ (MWh)";
 }
 if(METERS) $("manSave").onclick=async()=>{
