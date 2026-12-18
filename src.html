@@ -97,6 +97,7 @@
   .person input{flex:1 1 160px;padding:8px}
   .chip{display:inline-block;background:#eef1f4;border-radius:12px;padding:2px 8px;font-size:12px;margin:2px}
   .reasons button{margin:0 6px 6px 0}.reasons button.on{background:var(--warn);color:#fff}
+  .tmpTag{display:inline-block;background:#fff1e0;color:#c2410c;border:1px solid #fdba74;border-radius:999px;font-size:13px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:middle}
   .mtrGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .mtrGrid label{font-size:17px;font-weight:700} .mtrGrid input{font-size:24px;padding:12px;font-weight:700} .kwhLbl{display:block;color:var(--mut);font-size:14px;margin-top:2px}
   .calcBox{margin-top:12px;border-radius:12px;padding:12px 14px;font-size:18px;line-height:1.6;white-space:pre-line}
   #reportBox img{width:100%;border-radius:8px;border:1px solid var(--line)}
@@ -966,7 +967,7 @@ function renderAtt(){
   const d=$("aDate").value, sc=ROSTER.sched[d]||{}, sch=scheduled();
   const ids=[...new Set([...sch.map(p=>p.id), ...Object.keys(attState), ...extra])];
   $("aList").innerHTML = ids.length ? ids.map(id=>{ const p=PBY[id]||{name:id,crew:"",role:""}, st=attState[id]||{}, off=!sch.some(x=>x.id===id);
-    return `<div class="person" data-id="${id}"><div class="nm">${esc(p.name)}<small>${esc(p.role)} · ${esc(p.crew?crewTeam(p):'-')} · วันนี้: ${esc(codeTxt(sc[id]))}${off?' · <b>นอกตาราง</b>':''}</small></div>
+    return `<div class="person" data-id="${id}"><div class="nm">${esc(p.name)}${p.role==="Temporary"?'<span class="tmpTag">ชั่วคราว</span>':""}<small>${esc(p.role)} · ${esc(p.crew?crewTeam(p):'-')} · วันนี้: ${esc(codeTxt(sc[id]))}${off?' · <b>นอกตาราง</b>':''}</small></div>
       <div class="st">${["มา","สาย","ลา","ขาด"].map(s=>`<button data-s="${s}" class="${st.status===s?'on':''}">${s}</button>`).join(" ")}</div>
       <input placeholder="หมายเหตุ" value="${esc(st.note||'')}"></div>`; }).join("")
     : `<p>ตารางกะไม่มีคนเข้ารอบนี้ในวันที่เลือก</p>`;
@@ -1111,12 +1112,17 @@ async function makeReport(d,t,opt={}){
   const ss=slotShift(d,t); let att=[];
   if(tm){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by,shift_start").eq("att_date",ss.date); att=(data||[]).filter(a=>tm.ids.includes(String(a.emp_id))); }
   else for(const s0 of ss.starts){ const {data}=await sb.from(ATT).select("emp_id,emp_name,status,checked_by").eq("att_date",ss.date).eq("shift_start",s0); if(data&&data.length){ att=data; break; } }
-  txt(`เช็คชื่อ ${crew?"ทีม "+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):"กะนี้"}`,AX+26,GY+48,32,MUT,"600","left",AW-52);
+  txt(`เช็คชื่อ ${crew?"ทีม "+crew.head+" "+crew.name.replace(/^กะ\S+\s*/,""):"กะนี้"}`,AX+26,GY+48,32,MUT,"600","left",330);
   const sched=crew?crew.people:[], col={"มา":GOOD,"สาย":IMP,"ลา":"#2563eb","ขาด":BAD};
-  const list=sched.map(p=>{ const a=att.find(x=>String(x.emp_id)===String(p.id)); return {name:shortName(p.name).replace(/^พี่/,""),status:a?a.status:null}; });
+  const list=sched.map(p=>{ const a=att.find(x=>String(x.emp_id)===String(p.id)); return {name:shortName(p.name).replace(/^พี่/,""),status:a?a.status:null,tmp:p.role==="Temporary"}; });
   att.filter(a=>!sched.some(p=>String(p.id)===String(a.emp_id))).forEach(a=>list.push({name:shortName(a.emp_name).replace(/^พี่/,""),status:a.status,extra:true}));
   const pres=x=>x.status==="มา"||x.status==="สาย", nSched=sched.length, nPres=list.filter(x=>!x.extra&&pres(x)).length+list.filter(x=>x.extra&&pres(x)).length;
   const missing=list.filter(x=>!x.extra&&!pres(x));
+  // พนักงานชั่วคราวของกะนี้: มาครบ / ขาดใคร
+  const tmpL=list.filter(x=>x.tmp&&!x.extra);
+  if(tmpL.length){ const tP=tmpL.filter(pres).length, tMiss=tmpL.filter(x=>!pres(x));
+    const tTxt=!att.length?`👷 ชั่วคราว ${tmpL.length} คน`:!tMiss.length?`👷 ชั่วคราว ครบ ${tP}/${tmpL.length}`:`👷 ชั่วคราว ${tP}/${tmpL.length} · ขาด ${tMiss.map(x=>x.name.replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/,"").split(" ")[0]).join(", ")}`;
+    txt(tTxt,AX+AW-26,GY+48,26,!att.length?MUT:tMiss.length?BAD:GOOD,"700","right",AW-380); }
   let head, hcol;
   if(!att.length){ head="⏳ ยังไม่ได้เช็คชื่อ"; hcol=BAD; }
   else if(!missing.length||nPres>=nSched){ head=`✅ ครบ ${nPres}/${nSched} คน`; hcol=GOOD; }
@@ -1125,7 +1131,8 @@ async function makeReport(d,t,opt={}){
   txt(head,AX+40,GY+112,34,hcol,"700","left",AW-80);
   const NR=CMP&&list.length>5?4:5, rowsA=list.slice(0,NR);
   rowsA.forEach((x,i)=>{ const y=GY+Y(180,172)+i*Y(40,36);
-    txt((x.extra?"+ ":"")+x.name+(x.extra?" (แทน)":""),AX+40,y,28,INK,"600","left",480);
+    const nmT=(x.extra?"+ ":"")+x.name+(x.extra?" (แทน)":""); txt(nmT,AX+40,y,28,INK,"600","left",400);
+    if(x.tmp){ g.font=`600 28px ${FONT}`; const tx0=AX+40+Math.min(400,g.measureText(nmT).width)+12; box(tx0,y-25,92,32,"#fff1e0",16); txt("ชั่วคราว",tx0+46,y-2,20,"#c2410c","700","center"); }
     txt(x.status||"ยังไม่เช็ค",AX+AW-40,y,30,x.status?(col[x.status]||INK):MUT,"700","right"); });
   if(list.length>NR) txt(`+ อีก ${list.length-NR} คน`,AX+40,GY+Y(180,172)+NR*Y(40,36),26,MUT,"600");
   if(att.length&&att[0].checked_by) txt(`ผู้เช็ค: ${att[0].checked_by}`,AX+AW-40,GY+GH-16,22,MUT,"400","right");
