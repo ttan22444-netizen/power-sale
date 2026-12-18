@@ -48,7 +48,7 @@ for (key, name, rp, col), att in zip(PL, atts):
     parts.append("\n".join(L))
     if not shift_txt: shift_txt = f"{rows[0]['sh']} {rows[0]['tin'][:2]}–{'24' if rows[0]['tout']=='00:00' else rows[0]['tout'][:2]}"
 dd = f"{d[8:]}/{d[5:7]}/{d[:4]}"
-subject = f"ชั่วคราว {dd[:5]} กะ {start} | " + " | ".join(subj)
-text = f"{dd[:5]} {shift_txt or 'กะ '+start}\n\n" + "\n\n".join(parts)
+subject = f"เช็คชื่อพนักงานชั่วคราว {dd[:5]} กะ {start} | " + " | ".join(subj)
+text = f"👷 เช็คชื่อเฉพาะพนักงานชั่วคราว\n{dd[:5]} {shift_txt or 'กะ '+start}\n\n" + "\n\n".join(parts)
 complete = not any("ยังไม่เช็ค" in x or "ยังเช็คไม่ครบ" in x for x in subj)
 print(json.dumps({"subject": subject, "text": text, "complete": complete}, ensure_ascii=False))
