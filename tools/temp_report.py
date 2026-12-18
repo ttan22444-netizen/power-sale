@@ -14,7 +14,7 @@ hh = lambda h: f"{h%24:02d}:00"
 d, start = sys.argv[1], sys.argv[2]
 atts = [json.load(open(p, encoding="utf-8")) for p in sys.argv[3:5]]
 nick = lambda n: re.sub(r"^(นาย|นางสาว|นาง|น\.ส\.)\s*", "", n).split(" ")[0]
-parts, subj = [], []
+parts, subj, shift_txt = [], [], ""
 for (key, name, rp, col), att in zip(PL, atts):
     plant = "โรง 2" if key == "f2" else "โรง 3"
     r = json.loads((ROOT/rp).read_text(encoding="utf-8")); sc = r["sched"].get(d, {})
@@ -26,27 +26,23 @@ for (key, name, rp, col), att in zip(PL, atts):
         if not c or c[0] != start: continue
         a = A.get(str(p["id"]), {})
         rows.append(dict(name=p["name"], team="ทีม "+p["crew"].replace("กะ",""), tin=hh(c[1]), tout=hh(c[2]), st=a.get("status"), by=a.get("checked_by"), sh=c[4]))
-    head = f"🏭 {plant} ({name})"
     if not rows:
-        parts.append(f"{head}\nไม่มีพนักงานชั่วคราวเข้ากะนี้"); subj.append(f"{plant} ไม่มีชั่วคราว"); continue
+        parts.append(f"{plant} · ไม่มีชั่วคราวเข้ากะนี้"); subj.append(f"{plant} ไม่มีชั่วคราว"); continue
     pres = [x for x in rows if x["st"] in ("มา","สาย")]; miss = [x for x in rows if x["st"] and x["st"] not in ("มา","สาย")]; wait = [x for x in rows if not x["st"]]
     n = len(rows)
-    if len(wait) == n: res = f"⏳ ยังไม่เช็คชื่อ (ชั่วคราว {n} คน)"; subj.append(f"{plant} ยังไม่เช็คชื่อ")
-    elif not miss and not wait: res = f"✅ มาครบ {len(pres)}/{n} คน"; subj.append(f"{plant} ครบ {len(pres)}/{n}")
+    if len(wait) == n: hd = f"⏳ {plant} ยังไม่เช็คชื่อ"; subj.append(f"{plant} ยังไม่เช็คชื่อ")
+    elif not miss and not wait: hd = f"🟢 {plant} ครบ {len(pres)}/{n}"; subj.append(f"{plant} ครบ {len(pres)}/{n}")
     else:
-        res = f"❌ ไม่ครบ มา {len(pres)}/{n} คน" + (f" · ขาด {len(miss)} คน" if miss else "") + (f" · ยังไม่เช็ค {len(wait)} คน" if wait else "")
+        hd = f"🔴 {plant} มา {len(pres)}/{n}"
         subj.append(f"{plant} ขาด " + ", ".join(f"{nick(x['name'])}({x['st']})" for x in miss) if miss else f"{plant} ยังเช็คไม่ครบ")
-    teams = ", ".join(sorted({x["team"] for x in rows}))
-    lines = [f"{head}", f"{rows[0]['sh']} · {teams} · เข้า {rows[0]['tin']} ออก {rows[0]['tout']}", res, ""]
+    L = [hd]
     for x in rows:
-        mark = " ❗" if x["st"] and x["st"] not in ("มา","สาย") else ""
-        tm = "" if (x["tin"], x["tout"]) == (rows[0]["tin"], rows[0]["tout"]) else f" (เข้า {x['tin']} ออก {x['tout']})"
-        lines.append(f"• {x['name']}{tm} — {x['st'] or 'ยังไม่เช็ค'}{mark}")
-    by = next((x["by"] for x in rows if x["by"]), None)
-    if by: lines += ["", f"ผู้เช็คชื่อ: {by}"]
-    parts.append("\n".join(lines))
+        if x["st"] in ("มา","สาย"): L.append(f"✅ {x['name']}" + (" (สาย)" if x["st"]=="สาย" else ""))
+        elif x["st"]: L.append(f"❌ {x['name']} ({x['st']})")
+        else: L.append(f"⏳ {x['name']} (ยังไม่เช็ค)")
+    parts.append("\n".join(L))
+    if not shift_txt: shift_txt = f"{rows[0]['sh']} {rows[0]['tin'][:2]}–{'24' if rows[0]['tout']=='00:00' else rows[0]['tout'][:2]}"
 dd = f"{d[8:]}/{d[5:7]}/{d[:4]}"
 subject = f"ชั่วคราว {dd[:5]} กะ {start} | " + " | ".join(subj)
-line = "━━━━━━━━━━━━━━━━"
-text = f"รายงานพนักงานชั่วคราว\nวันที่ {dd} · กะเริ่ม {start}\n(เวลาเข้า–ออกตามตารางกะ)\n\n{line}\n" + f"\n{line}\n".join(parts) + f"\n{line}\n\nส่งอัตโนมัติจากเว็บขายไฟ"
+text = f"{dd[:5]} {shift_txt or 'กะ '+start}\n\n" + "\n\n".join(parts)
 print(json.dumps({"subject": subject, "text": text}, ensure_ascii=False))
