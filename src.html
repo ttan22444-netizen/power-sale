@@ -311,6 +311,7 @@
     <div><label>ผู้เช็คชื่อ (หัวหน้ากะ)</label><select id="aBy"></select></div>
   </div>
   <div id="aList" style="margin-top:8px"></div>
+  <div class="row" style="margin:6px 0"><a id="tmpLink" class="btnLink" style="display:inline-block;padding:10px 14px;border-radius:10px;background:#fff1e0;color:#c2410c;border:1px solid #fdba74;font-weight:700;text-decoration:none">👷 รายงานพนักงานชั่วคราว (รูป · Excel · Email)</a></div>
   <div class="row">
     <select id="aAdd" style="max-width:320px"></select>
     <button id="aAddBtn">➕ เพิ่มคนนอกตาราง (มาแทน/OT)</button>
@@ -635,6 +636,7 @@ let photo2=null, stg=null; // stg = {stg1,stg2,mill} ผ่านการตร
 const aiMsg2=(t,c)=>{ $("aiBox2").innerHTML=t?`<div class="alert ${c}">${t}</div>`:""; };
 if(!STG) $("stgBox").style.display="none"; else $("saveNo").textContent="5";
 document.querySelectorAll(".stgCol").forEach(x=>x.style.display=STG?"":"none");
+$("tmpLink").href=(METERS?"../temp.html?p=f2":"temp.html?p=f3")+"&d="+today();
 document.querySelectorAll(".procCol").forEach(x=>x.style.display=METERS?"":"none"); if(!METERS) $("procBox").style.display="none";
 $("btnCam2").onclick=()=>$("fCam2").click();
 $("btnFile2").onclick=e=>{ e.preventDefault(); $("fFile2").click(); };

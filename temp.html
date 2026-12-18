@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รายงานพนักงานชั่วคราว</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--c:#1d4ed8;--dark:#0d2a4a;--ink:#1d2430;--mut:#6b7684;--ok:#14864a;--bad:#c0392b;--line:#e2e6ea}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:#f4f6f8;color:var(--ink);font-size:16px}
+  header{background:var(--dark);color:#fff;padding:14px 16px}
+  header h1{margin:0;font-size:20px} header small{opacity:.8}
+  main{max-width:900px;margin:0 auto;padding:12px}
+  .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input,select,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #cbd2d9;background:#fff}
+  button{cursor:pointer;font-weight:700} button.pri{background:var(--c);color:#fff;border:0}
+  .seg{display:flex;gap:6px} .seg button.on{background:var(--c);color:#fff;border-color:var(--c)}
+  h2{font-size:18px;margin:0 0 8px}
+  .sum{padding:10px 12px;border-radius:10px;font-weight:700;margin-bottom:8px}
+  .sum.ok{background:#e8f6ee;color:var(--ok)} .sum.bad{background:#fdecea;color:var(--bad)} .sum.wait{background:#f1f3f5;color:var(--mut)}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mut);font-size:13px}
+  .st{font-weight:700} .st.มา{color:var(--ok)} .st.สาย{color:#b7791f} .st.ลา{color:#2563eb} .st.ขาด{color:var(--bad)} .st.wait{color:var(--mut)}
+  .msg{margin-top:8px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><h1 id="title">👷 รายงานการมาทำงาน · พนักงานชั่วคราว</h1><small id="sub"></small></header>
+<main>
+  <div class="card">
+    <div class="row">
+      <div class="seg" id="plantSeg"><button data-p="f2">F2 ไฟฟ้าผลิต 2</button><button data-p="f3">F3 ไฟฟ้าผลิต 3</button></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input type="date" id="d">
+      <select id="s"></select>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="pri" id="bMail">📧 ส่ง Email</button>
+      <button id="bPng">🖼️ บันทึกรูป</button>
+      <button id="bXls">📊 Excel</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+  <div id="out"></div>
+</main>
+<script>
+const SUPABASE_URL="https://vmbwqyavridusyklhxrg.supabase.co", SUPABASE_ANON_KEY="sb_publishable_2zb3r5NwPVCgkdY1T-y0oA_OsYW1bok";
+const MAIL_TO="tawan.mua@kp-sugargroup.com";
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const PLANTS={
+  f2:{name:"ไฟฟ้าผลิต 2",co:"KSP",roster:"f2/roster.json",att:"attendance_f2",c:"#047857",dark:"#0f3d26"},
+  f3:{name:"ไฟฟ้าผลิต 3",co:"KPPP",roster:"roster.json",att:"attendance",c:"#1d4ed8",dark:"#0d2a4a"}};
+// รหัสกะในตารางกะ → เวลาเข้า/ออก (ชม. เกิน 24 = วันถัดไป)
+const CREWS=[
+  {start:"07:00",s:7,e:16,codes:["กะA"],name:"กะเช้า"},
+  {start:"07:00",s:6,e:16,codes:["กะAH"],name:"กะเช้า"},
+  {start:"07:00",s:7,e:19,codes:["กะAC","กะACH"],name:"กะเช้า"},
+  {start:"08:00",s:8,e:17,codes:["ปกติ"],name:"เวลาปกติ"},
+  {start:"15:00",s:15,e:24,codes:["กะB","กะBH"],name:"กะบ่าย"},
+  {start:"19:00",s:19,e:31,codes:["กะBC","กะBCH"],name:"กะดึก"},
+  {start:"23:00",s:23,e:32,codes:["กะC","กะCH"],name:"กะดึก"}];
+const $=id=>document.getElementById(id), hh=h=>String(h%24).padStart(2,"0")+":00";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
+const dmy=d=>d.slice(8)+"/"+d.slice(5,7)+"/"+d.slice(0,4);
+const q=new URLSearchParams(location.search);
+let plant=PLANTS[q.get("p")]?q.get("p"):"f2", ROSTER=null, groups=[];
+$("d").value=q.get("d")||iso(new Date());
+const team=p=>"ทีม "+String(p.crew||"-").replace(/^กะ/,"");
+
+async function load(){
+  const P=PLANTS[plant]; document.documentElement.style.setProperty("--c",P.c); document.documentElement.style.setProperty("--dark",P.dark);
+  document.querySelectorAll("#plantSeg button").forEach(b=>b.classList.toggle("on",b.dataset.p===plant));
+  $("sub").textContent=`${P.co} · ${P.name}`; $("msg").textContent="⏳ กำลังโหลด…";
+  ROSTER=await fetch(P.roster+"?v="+Date.now()).then(r=>r.json());
+  const d=$("d").value, sc=ROSTER.sched[d]||{};
+  const {data,error}=await sb.from(P.att).select("emp_id,emp_name,status,checked_by,shift_start").eq("att_date",d);
+  if(error){ $("msg").textContent="❌ "+error.message; return; }
+  const att=data||[], tmp=ROSTER.people.filter(p=>p.role==="Temporary"), m={};
+  for(const p of tmp){ const c=CREWS.find(x=>x.codes.includes(sc[p.id])); if(!c) continue;
+    const a=att.find(x=>String(x.emp_id)===String(p.id));
+    (m[c.start]=m[c.start]||{start:c.start,name:c.name,list:[]}).list.push({id:p.id,name:p.name,team:team(p),tin:hh(c.s),tout:hh(c.e),status:a?a.status:null,by:a&&a.checked_by}); }
+  // ชั่วคราวที่มาแทน (ไม่อยู่ในตารางวันนี้)
+  for(const a of att){ const p=tmp.find(x=>String(x.id)===String(a.emp_id)); if(!p||CREWS.some(c=>c.codes.includes(sc[p.id]))) continue;
+    const c=CREWS.find(x=>x.start===a.shift_start)||{start:a.shift_start,name:"กะ",s:+String(a.shift_start).slice(0,2),e:+String(a.shift_start).slice(0,2)+9};
+    (m[c.start]=m[c.start]||{start:c.start,name:c.name,list:[]}).list.push({id:p.id,name:p.name+" (แทน)",team:team(p),tin:hh(c.s),tout:hh(c.e),status:a.status,by:a.checked_by,extra:true}); }
+  groups=Object.values(m).sort((a,b)=>a.start.localeCompare(b.start));
+  const sv=q.get("s")||$("s").value||"";
+  $("s").innerHTML=`<option value="">ทุกกะ</option>`+groups.map(g=>`<option value="${g.start}">${g.name} ${g.start}</option>`).join("");
+  $("s").value=groups.some(g=>g.start===sv)?sv:""; q.delete("s");
+  render(); $("msg").textContent="";
+}
+const shown=()=>groups.filter(g=>!$("s").value||g.start===$("s").value);
+const pres=x=>x.status==="มา"||x.status==="สาย";
+function sumOf(g){ const L=g.list.filter(x=>!x.extra), n=L.filter(pres).length, miss=L.filter(x=>x.status&&!pres(x)), wait=L.filter(x=>!x.status);
+  if(wait.length===L.length) return {cls:"wait",t:`⏳ ยังไม่เช็คชื่อ · ชั่วคราว ${L.length} คน`};
+  if(!miss.length&&!wait.length) return {cls:"ok",t:`✅ มาครบ ${n}/${L.length} คน`};
+  return {cls:"bad",t:`❌ มา ${n}/${L.length} คน`+(miss.length?` · ขาด/ลา: ${miss.map(x=>x.name.replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/,"")+" ("+x.status+")").join(", ")}`:"")+(wait.length?` · ยังไม่เช็ค ${wait.length}`:"")}; }
+function render(){
+  const G=shown();
+  $("out").innerHTML=G.length?G.map(g=>{ const s=sumOf(g); return `<div class="card"><h2>${g.name} ${g.start} · ${esc([...new Set(g.list.map(x=>x.team))].join(", "))}</h2>
+    <div class="sum ${s.cls}">${esc(s.t)}</div>
+    <table><tr><th>ชื่อ–นามสกุล</th><th>รหัส</th><th>ทีม</th><th>เข้า</th><th>ออก</th><th>สถานะ</th></tr>
+    ${g.list.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.id)}</td><td>${esc(x.team)}</td><td>${x.tin}</td><td>${x.tout}</td><td class="st ${x.status||"wait"}">${esc(x.status||"ยังไม่เช็ค")}</td></tr>`).join("")}</table>
+    ${g.list.find(x=>x.by)?`<div class="msg">ผู้เช็ค: ${esc(g.list.find(x=>x.by).by)}</div>`:""}</div>`; }).join("")
+    : `<div class="card">ไม่มีพนักงานชั่วคราวเข้ากะในวันที่เลือก</div>`;
+}
+const fname=ext=>`ชั่วคราว_${PLANTS[plant].name.replace(/\s/g,"")}_${$("d").value}${$("s").value?"_"+$("s").value.replace(":",""):""}.${ext}`;
+function textReport(){
+  const P=PLANTS[plant];
+  return `รายงานการมาทำงาน พนักงานชั่วคราว\n${P.co} · ${P.name} · วันที่ ${dmy($("d").value)}\n\n`+shown().map(g=>`${g.name} ${g.start}\n${sumOf(g).t}\n`+
+    g.list.map((x,i)=>`${i+1}. ${x.name} (${x.id}) ${x.team} เข้า ${x.tin} ออก ${x.tout} — ${x.status||"ยังไม่เช็ค"}`).join("\n")).join("\n\n")+`\n\nดูรายงาน: ${location.origin+location.pathname}?p=${plant}&d=${$("d").value}${$("s").value?"&s="+$("s").value:""}`;
+}
+async function makePng(){
+  const P=PLANTS[plant], G=shown(), S=2, W=1100, rowH=46;
+  const H=130+G.reduce((a,g)=>a+150+g.list.length*rowH,0)+30;
+  const c=document.createElement("canvas"); c.width=W*S; c.height=H*S; const g=c.getContext("2d"); g.scale(S,S);
+  const F='"Noto Sans Thai","Leelawadee UI","Tahoma",sans-serif';
+  const T=(s,x,y,z,col="#1d2430",w="600",al="left")=>{ g.font=`${w} ${z}px ${F}`; g.fillStyle=col; g.textAlign=al; g.fillText(s,x,y); };
+  g.fillStyle="#f4f6f8"; g.fillRect(0,0,W,H); g.fillStyle=P.c; g.fillRect(0,0,W,96);
+  T(`${P.co} · รายงานการมาทำงาน พนักงานชั่วคราว`,30,44,28,"#fff","700"); T(`${P.name} · วันที่ ${dmy($("d").value)}`,30,80,22,"#e6eef8","600");
+  let y=120;
+  for(const gr of G){ const s=sumOf(gr), h=130+gr.list.length*rowH;
+    g.fillStyle="#fff"; g.beginPath(); g.roundRect(20,y,W-40,h,14); g.fill();
+    T(`${gr.name} ${gr.start} · ${[...new Set(gr.list.map(x=>x.team))].join(", ")}`,40,y+38,24,"#1d2430","700");
+    g.fillStyle=s.cls==="ok"?"#e8f6ee":s.cls==="bad"?"#fdecea":"#f1f3f5"; g.beginPath(); g.roundRect(40,y+52,W-80,40,10); g.fill();
+    T(s.t,56,y+80,20,s.cls==="ok"?"#14864a":s.cls==="bad"?"#c0392b":"#6b7684","700");
+    const cols=[56,470,600,730,830,930]; ["ชื่อ–นามสกุล","รหัส","ทีม","เข้า","ออก","สถานะ"].forEach((t,i)=>T(t,cols[i],y+120,16,"#6b7684","600"));
+    gr.list.forEach((x,i)=>{ const yy=y+120+(i+1)*rowH-8; const sc={"มา":"#14864a","สาย":"#b7791f","ลา":"#2563eb","ขาด":"#c0392b"};
+      [x.name,String(x.id),x.team,x.tin,x.tout].forEach((t,j)=>T(t,cols[j],yy,20,"#1d2430",j?"600":"700"));
+      T(x.status||"ยังไม่เช็ค",cols[5],yy,20,sc[x.status]||"#6b7684","700"); });
+    y+=h+20; }
+  T(`${location.host}${location.pathname} · ${new Date().toLocaleString("th-TH")}`,W/2,H-12,13,"#6b7684","400","center");
+  return new Promise(r=>c.toBlob(r,"image/png"));
+}
+function loadXLSX(){ return window.XLSX?Promise.resolve():new Promise((ok,no)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; sc.onload=ok; sc.onerror=()=>no(new Error("โหลดตัวทำ Excel ไม่ได้")); document.head.appendChild(sc); }); }
+async function makeXls(){
+  await loadXLSX(); const P=PLANTS[plant];
+  const A=[["วันที่","โรงงาน","กะ","ชื่อ–นามสกุล","รหัส","ทีม","เวลาเข้า","เวลาออก","สถานะ","ผู้เช็ค"],
+    ...shown().flatMap(g=>g.list.map(x=>[$("d").value,P.name,`${g.name} ${g.start}`,x.name,x.id,x.team,x.tin,x.tout,x.status||"ยังไม่เช็ค",x.by||""]))];
+  const ws=XLSX.utils.aoa_to_sheet(A); ws["!cols"]=[12,14,14,30,10,8,9,9,10,28].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"ชั่วคราว");
+  return new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+const dl=(blob,name)=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); };
+$("bPng").onclick=async()=>dl(await makePng(),fname("png"));
+$("bXls").onclick=async()=>{ try{ dl(await makeXls(),fname("xlsx")); }catch(e){ $("msg").textContent="❌ "+e.message; } };
+$("bMail").onclick=async()=>{
+  const subj=`รายงานพนักงานชั่วคราว ${PLANTS[plant].name} ${dmy($("d").value)}${$("s").value?" กะ "+$("s").value:""}`, body=textReport();
+  try{
+    const files=[new File([await makePng()],fname("png"),{type:"image/png"}), new File([await makeXls()],fname("xlsx"),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})];
+    if(navigator.canShare&&navigator.canShare({files})){ await navigator.share({files,title:subj,text:body}); $("msg").textContent="✅ เลือกแอพอีเมล (Gmail/Outlook) แล้วกดส่ง"; return; }
+    files.forEach(f=>dl(f,f.name));
+    $("msg").textContent="📎 ดาวน์โหลดรูป + Excel แล้ว — แนบไฟล์ในอีเมลที่เปิดขึ้น";
+  }catch(e){ if(e.name==="AbortError") return; }
+  location.href=`mailto:${MAIL_TO}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+};
+document.querySelectorAll("#plantSeg button").forEach(b=>b.onclick=()=>{ plant=b.dataset.p; load(); });
+$("d").onchange=load; $("s").onchange=render;
+load();
+</script>
+</body>
+</html>
