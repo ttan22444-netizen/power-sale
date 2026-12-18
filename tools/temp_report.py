@@ -50,4 +50,5 @@ for (key, name, rp, col), att in zip(PL, atts):
 dd = f"{d[8:]}/{d[5:7]}/{d[:4]}"
 subject = f"ชั่วคราว {dd[:5]} กะ {start} | " + " | ".join(subj)
 text = f"{dd[:5]} {shift_txt or 'กะ '+start}\n\n" + "\n\n".join(parts)
-print(json.dumps({"subject": subject, "text": text}, ensure_ascii=False))
+complete = not any("ยังไม่เช็ค" in x or "ยังเช็คไม่ครบ" in x for x in subj)
+print(json.dumps({"subject": subject, "text": text, "complete": complete}, ensure_ascii=False))
