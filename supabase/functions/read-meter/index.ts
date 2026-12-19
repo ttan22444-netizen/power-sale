@@ -25,12 +25,21 @@ Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if those b
 Reply with ONLY this JSON, nothing else:
 {"quality":"ok","ge01_kw":13231.3,"ge02_kw":14275.9,"confident":true}`;
 
+// kind:"gen" → จอ HMI โรง 2 (LS) — กล่อง Generator 1 / Generator 2 ค่า kW ตัวใหญ่สีดำบนพื้นขาว
+const PROMPT_GEN = `This photo should show an HMI screen with two blue panels titled "Generator 1" and "Generator 2".
+In each panel the large black number in a white box next to "kW" is the actual power (e.g. 4461 and 4224).
+IGNORE the small green numbers (setpoints like 3400 or 1000) and the kvar / A / PF values.
+Read the two kW values exactly. Do NOT guess digits: if any digit is unclear set "confident": false.
+Also judge the photo quality: "ok", "blurry", "dark", or "not_scada" (if those panels are not visible).
+Reply with ONLY this JSON, nothing else:
+{"quality":"ok","gen1_kw":4461,"gen2_kw":4224,"confident":true}`;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try {
     const { image, media_type, kind } = await req.json();
-    const prompt = kind === "stg" ? PROMPT_STG : PROMPT;
+    const prompt = kind === "stg" ? PROMPT_STG : kind === "gen" ? PROMPT_GEN : PROMPT;
     if (!image || typeof image !== "string") return json({ error: "no image" }, 400);
     if (image.length > 6_000_000) return json({ error: "image too large" }, 413);
     let txt = "", usedModel = "";

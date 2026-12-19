@@ -147,10 +147,19 @@
       </div>
       <div id="mtrCalc"></div>
       <div id="procBox">
-        <div class="step"><span class="no">3</span> ค่าหน้าเครื่อง TG + รอบลูกหีบ</div>
+        <div class="step"><span class="no">3</span> ค่าหน้าเครื่อง TG (Gen1/Gen2 kW) + รอบลูกหีบ</div>
+        <div class="row" style="margin:6px 0">
+          <button type="button" id="btnCamG" class="big">📷 ถ่ายจอ HMI Generator (AI อ่าน kW)</button>
+          <a href="#" id="btnFileG" style="align-self:center">🖼️ เลือกรูป</a>
+          <input type="file" id="fCamG" accept="image/*" capture="environment" style="display:none">
+          <input type="file" id="fFileG" accept="image/*" style="display:none">
+        </div>
+        <div id="photoBoxG"></div><div id="aiBoxG"></div>
         <div class="mtrGrid">
+          <div><label>⚡ Gen1 (kW)</label><input id="p_g1" inputmode="decimal" placeholder="kW เช่น 4461"></div>
+          <div><label>⚡ Gen2 (kW)</label><input id="p_g2" inputmode="decimal" placeholder="kW เช่น 4224"></div>
           <div><label>⚙️ รอบลูกหีบ (rpm)</label><input id="p_mill" inputmode="decimal" placeholder="2000–8000 · หยุดหีบใส่ 0"></div>
-          <div><label>🌡️ Gen2 ขดลวด (°C)</label><input id="p_gen" inputmode="decimal" placeholder="°C"><small class="kwhLbl">เตือน ≥ 120 °C · สูงสุด 155 °C (ฉนวน Class F)</small></div>
+          <div><label>🌡️ ขดลวด Gen2 (°C)</label><input id="p_gen" inputmode="decimal" placeholder="°C"><small class="kwhLbl">เตือน ≥ 120 °C · สูงสุด 155 °C (ฉนวน Class F)</small></div>
           <div><label>🔥 อุณหภูมิไอดี (°C)</label><input id="p_tin" inputmode="decimal" placeholder="°C"></div>
           <div><label>⬇️ แรงดันไอดี (kg/cm²)</label><input id="p_pin" inputmode="decimal" placeholder="kg/cm²"></div>
           <div><label>⬆️ แรงดันไอเสีย (kg/cm²)</label><input id="p_pex" inputmode="decimal" placeholder="kg/cm²"></div>
@@ -222,7 +231,7 @@
     </div>
     <div class="kpis" id="dayKpi"></div>
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th class="num stgCol">STG1 MW</th><th class="num stgCol">STG2 MW</th><th class="num stgCol">ลูกหีบ rpm</th><th class="num procCol">ลูกหีบ rpm</th><th class="num procCol">ไอดี °C</th><th class="num procCol">ไอดี kg/cm²</th><th class="num procCol">ไอเสีย kg/cm²</th><th class="num procCol">Gen2 °C</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
+      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th class="num stgCol">STG1 MW</th><th class="num stgCol">STG2 MW</th><th class="num stgCol">ลูกหีบ rpm</th><th class="num procCol">Gen1 MW</th><th class="num procCol">Gen2 MW</th><th class="num procCol">ลูกหีบ rpm</th><th class="num procCol">ไอดี °C</th><th class="num procCol">ไอดี kg/cm²</th><th class="num procCol">ไอเสีย kg/cm²</th><th class="num procCol">Gen2 °C</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
       <tbody id="tbody"><tr><td colspan="8">กำลังโหลด…</td></tr></tbody>
     </table></div>
   </div>
@@ -493,7 +502,7 @@ function resetForm(){
   setShiftSel(shiftOf(fT()));
   setManual(false); $("confirmRow").style.display="none"; $("fConfirm").checked=false; $("photoBox").innerHTML=""; $("aiBox").innerHTML=""; $("fMinus").value=""; $("fPlus").value="";
   $("reasonText").value=""; setReason(null); $("reasonBox").style.display="none";
-  if(METERS){ MTR.forEach(id=>$(id).value=""); PROC.forEach(p=>$(p.id).value=""); evalProc(); evalMeters(); }
+  if(METERS){ MTR.forEach(id=>$(id).value=""); PROC.forEach(p=>$(p.id).value=""); $("photoBoxG").innerHTML=$("aiBoxG").innerHTML=""; evalProc(); evalMeters(); }
   if(typeof STG!=="undefined" && STG){ photo2=null; ["fStg1","fStg2","fMill"].forEach(id=>$(id).value=""); $("photoBox2").innerHTML=""; aiMsg2(""); evalStg(); }
   $("formTitle").textContent="บันทึกค่ามิเตอร์"; $("formCard").classList.remove("editing");
   $("btnCancel").style.display="none"; updateNeed(); checkSave();
@@ -639,6 +648,28 @@ document.querySelectorAll(".stgCol").forEach(x=>x.style.display=STG?"":"none");
 $("tmpLink").href=(METERS?"../temp.html?p=f2":"temp.html?p=f3")+"&d="+today();
 document.querySelectorAll(".procCol").forEach(x=>x.style.display=METERS?"":"none"); if(!METERS) $("procBox").style.display="none";
 $("btnCam2").onclick=()=>$("fCam2").click();
+if(METERS){
+  $("btnCamG").onclick=()=>$("fCamG").click();
+  $("btnFileG").onclick=e=>{ e.preventDefault(); $("fFileG").click(); };
+  $("fCamG").onchange=$("fFileG").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhotoG(x); };
+}
+async function takePhotoG(file){
+  const msg=(t,c)=>{ $("aiBoxG").innerHTML=t?`<div class="alert ${c}">${t}</div>`:""; };
+  const j=await toJpeg(file), url=URL.createObjectURL(j.blob);
+  $("photoBoxG").innerHTML=`<img src="${url}" alt="รูปจอ HMI" style="max-width:100%;border-radius:10px" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'">`;
+  msg("⏳ AI กำลังอ่าน Generator 1 / Generator 2 (kW)…","info"); $("btnCamG").disabled=true;
+  try{
+    const res=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY},
+      body:JSON.stringify({image:await b64(j.blob),media_type:"image/jpeg",kind:"gen"})});
+    const out=await res.json().catch(()=>({error:"HTTP "+res.status}));
+    if(!res.ok||out.error) throw new Error(out.error||("HTTP "+res.status));
+    const ok=v=>v!=null&&v!==""&&Number.isFinite(+v);
+    if(!ok(out.gen1_kw)||!ok(out.gen2_kw)) throw new Error("อ่านค่า kW ไม่ได้");
+    $("p_g1").value=String(+out.gen1_kw); $("p_g2").value=String(+out.gen2_kw);
+    msg(out.confident===false?"AI ไม่มั่นใจบางหลัก — ตรวจตัวเลขกับรูป แก้ได้ในช่องด้านล่าง":"✅ AI อ่านแล้ว — ตรวจกับรูป ถ้าไม่ตรงแก้ในช่องได้เลย","ok");
+  }catch(err){ msg("AI อ่านไม่ได้ ("+esc(String(err.message||err)).slice(0,60)+") — พิมพ์ kW เองได้เลย","info"); }
+  $("btnCamG").disabled=false; evalProc(); checkSave();
+}
 $("btnFile2").onclick=e=>{ e.preventDefault(); $("fFile2").click(); };
 $("fCam2").onchange=$("fFile2").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhoto2(x); };
 async function takePhoto2(file){
@@ -716,7 +747,9 @@ function evaluate(out){
 // ---------- ค่าหน้าเครื่อง (F2): รอบลูกหีบ / ไอดี / ไอเสีย / Gen2 — บังคับรอบปัจจุบัน (ย้อนหลังเกิน 3 ชม. ไม่บังคับ) ----------
 const MILL2_LO = 2000, MILL2_HI = 8000; // F2 รอบลูกหีบปกติ
 const GEN_WARN = 120, GEN_LIMIT = 155; // °C ขดลวด Gen (ฉนวน Class F) — แก้ได้ตามคู่มือ TG2
-const PROC = [ // max = เกินนี้บันทึกไม่ได้ (พิมพ์ผิดแน่นอน)
+const PROC = [
+  {k:"stg1_kw",    id:"p_g1",   nm:"Gen1",            u:"kW",     max:1e9,  d:0},
+  {k:"stg2_kw",    id:"p_g2",   nm:"Gen2",            u:"kW",     max:1e9,  d:0},
   {k:"mill_rpm",   id:"p_mill", nm:"รอบลูกหีบ",       u:"rpm",    max:10000, d:0},
   {k:"gen_temp",   id:"p_gen",  nm:"Gen2 ขดลวด",      u:"°C",     max:200,  d:1},
   {k:"st_in_temp", id:"p_tin",  nm:"อุณหภูมิไอดี",    u:"°C",     max:600,  d:1},
@@ -735,7 +768,7 @@ function evalProc(){
   if(miss.length){ show("กรอกให้ครบ: "+miss.map(p=>p.nm).join(", "),"info"); return; }
   const w=[];
   proc=v;
-  show(`ลูกหีบ <b>${v.mill_rpm===0?"หยุดหีบ":f(v.mill_rpm,0)+" rpm"}</b> · Gen2 <b>${f(v.gen_temp,1)} °C</b>\nไอดี <b>${f(v.st_in_temp,1)} °C / ${f(v.st_in_press,2)} kg/cm²</b> · ไอเสีย <b>${f(v.st_ex_press,2)} kg/cm²</b>`+(w.length?"\n"+w.join("\n"):""), "ok");
+  show(`Gen1 <b>${f(v.stg1_kw/1000,2)} MW</b> · Gen2 <b>${f(v.stg2_kw/1000,2)} MW</b> · รวม <b>${f((v.stg1_kw+v.stg2_kw)/1000,2)} MW</b>\nลูกหีบ <b>${v.mill_rpm===0?"หยุดหีบ":f(v.mill_rpm,0)+" rpm"}</b> · ขดลวด Gen2 <b>${f(v.gen_temp,1)} °C</b>\nไอดี <b>${f(v.st_in_temp,1)} °C / ${f(v.st_in_press,2)} kg/cm²</b> · ไอเสีย <b>${f(v.st_ex_press,2)} kg/cm²</b>`+(w.length?"\n"+w.join("\n"):""), "ok");
 }
 // ---------- โหมดกรอกมิเตอร์ (F2): ขายไฟ = 52G − (IDF 160T + Refine 9N + ACB5N) ----------
 let mtr=null;
@@ -845,7 +878,7 @@ function renderDay(){
   const miss=missingSlots(tsOf(d,SLOTS[1]),tsOf(addDays(d,1),"00:00")).map(x=>({miss:true,...x}));
   const all=[...list,...miss].sort((a,b)=>(a.miss?a.ts:ts(a))-(b.miss?b.ts:ts(b)));
   $("tbody").innerHTML = all.length ? all.map(r=>{
-    if(r.miss) return `<tr style="background:#fdecea"><td>${r.d!==d?"24:00":esc(r.t)}</td><td colspan="${METERS?11:9}" class="low"><b>⚠️ ยังไม่บันทึก</b></td><td><button data-miss="${r.d}|${r.t}" title="บันทึกย้อนหลัง">➕</button></td></tr>`;
+    if(r.miss) return `<tr style="background:#fdecea"><td>${r.d!==d?"24:00":esc(r.t)}</td><td colspan="${METERS?13:9}" class="low"><b>⚠️ ยังไม่บันทึก</b></td><td><button data-miss="${r.d}|${r.t}" title="บันทึกย้อนหลัง">➕</button></td></tr>`;
     if(r.manual) return `<tr style="background:#fff8e1"><td>📌 ยกมา</td><td class="num">–</td><td class="num">${f(r.mwh,3)}</td><td class="num">${f(r.mwh/r.hrs,2)}</td><td class="num">–</td><td>${esc((r.hrs<24?r.hrs+" ชม. · ":"")+(r.manual.note||""))}</td><td></td><td></td></tr>`;
     const tgt=r.hrs?r.hrs*TARGET_HR:null, cls=r.mwh==null?'':(r.mwh>=tgt?'good':'low');
     const ev=evOf(r), evTag=ev==="stop"?'<br><b style="color:#c0392b">⛔ หยุด</b>':ev==="start"?'<br><b style="color:#14864a">▶ เริ่ม</b>':"";
@@ -880,7 +913,7 @@ $("vDate").onchange=renderDay; $("btnRefresh").onclick=refresh;
 
 // ---------- สะสม ----------
 function procTds(r){ const c=(k,d)=>r[k]==null?"-":f(+r[k],d);
-  return `<td class="num">${r.mill_rpm==null?"-":+r.mill_rpm===0?"หยุดหีบ":f(+r.mill_rpm,0)}</td><td class="num">${c("st_in_temp",1)}</td><td class="num">${c("st_in_press",2)}</td><td class="num">${c("st_ex_press",2)}</td><td class="num${r.gen_temp!=null&&+r.gen_temp>=GEN_WARN?" imp":""}">${c("gen_temp",1)}</td>`; }
+  return `<td class="num">${r.stg1_kw==null?"-":f(r.stg1_kw/1000,2)}</td><td class="num">${r.stg2_kw==null?"-":f(r.stg2_kw/1000,2)}</td><td class="num">${r.mill_rpm==null?"-":+r.mill_rpm===0?"หยุดหีบ":f(+r.mill_rpm,0)}</td><td class="num">${c("st_in_temp",1)}</td><td class="num">${c("st_in_press",2)}</td><td class="num">${c("st_ex_press",2)}</td><td class="num${r.gen_temp!=null&&+r.gen_temp>=GEN_WARN?" imp":""}">${c("gen_temp",1)}</td>`; }
 function renderSummary(){
   const t=today(), days=[]; for(let d=SEASON_START; d<=t; d=addDays(d,1)) days.push(d);
   const byDay=totalsBy(dayOf), byMon=totalsBy(r=>dayOf(r).slice(0,7)), all=totalsBy(()=>"all").all||{mwh:0,imp:0,hrs:0};
@@ -1062,17 +1095,22 @@ async function makeReport(d,t,opt={}){
       txt(lb,x+20,my,22,MUT,"600");
       txt(v,x+segW-18-(u?(g.font=`600 22px ${FONT}`,g.measureText(" "+u).width):0),my+2,38,c,"700","right");
       if(u) txt(u,x+segW-18,my,22,MUT,"600","right"); }); }
-  if(METERS){ // แถบ ลูกหีบ / ไอดี / ไอเสีย / Gen2
-    const BY=TY+TH+16, BH=GY-16-BY, segW=(W-80)/5; box(40,BY,W-80,BH,"#fff");
+  if(METERS){ // 2 แถว: Gen1 / Gen2 / รวม / โหลด  ·  ลูกหีบ / ไอดี / ไอเสีย / ขดลวด Gen2
+    const BY=TY+TH+16, BH=GY-16-BY, RH=BH/2; box(40,BY,W-80,BH,"#fff");
     const n=(k,d)=>r[k]==null?"–":f(+r[k],d), mill=r.mill_rpm!=null?+r.mill_rpm:null, gt=r.gen_temp!=null?+r.gen_temp:null;
-    const seg=[["⚙️ ลูกหีบ",mill==null?"–":mill===0?"หยุดหีบ":f(mill,0),mill==null||mill===0?"":"rpm",mill===0?BAD:(mill!=null&&(mill<MILL2_LO||mill>MILL2_HI)?IMP:INK)],
-      ["🔥 ไอดี",n("st_in_temp",1),"°C",INK],["⬇️ ไอดี",n("st_in_press",2),"kg/cm²",INK],["⬆️ ไอเสีย",n("st_ex_press",2),"kg/cm²",INK],
-      ["🌡️ Gen2",n("gen_temp",1),"°C",gt==null?INK:gt>=GEN_LIMIT?BAD:gt>=GEN_WARN?IMP:GOOD]];
-    seg.forEach(([lb,v,u,c],i)=>{ const x=40+i*segW, my=BY+BH/2+14;
-      if(i) { g.fillStyle="#e3e8ee"; g.fillRect(x,BY+14,2,BH-28); }
-      txt(lb,x+20,my,22,MUT,"600");
-      txt(v,x+segW-18-(u?(g.font=`600 22px ${FONT}`,g.measureText(" "+u).width):0),my+2,38,c,"700","right");
-      if(u) txt(u,x+segW-18,my,22,MUT,"600","right"); }); }
+    const tot=(r.stg1_mw!=null||r.stg2_mw!=null)?(r.stg1_mw||0)+(r.stg2_mw||0):null;
+    const load = tot!=null && r.mw!=null ? tot - r.mw + (r.imp>0&&r.hrs>0 ? r.imp/r.hrs : 0) : null;
+    const rowsB=[[["⚡ Gen1",r.stg1_mw!=null?f(r.stg1_mw,2):"–","MW",INK],["⚡ Gen2",r.stg2_mw!=null?f(r.stg2_mw,2):"–","MW",INK],["รวม Gen",tot!=null?f(tot,2):"–","MW","#15803d"],["🏭 โหลด",load!=null?f(load,2):"–","MW","#7c3aed"]],
+      [["⚙️ ลูกหีบ",mill==null?"–":mill===0?"หยุดหีบ":f(mill,0),mill==null||mill===0?"":"rpm",mill===0?BAD:INK],
+       ["🔥 ไอดี",n("st_in_temp",1),"°C",INK],["⬇️ ไอดี",n("st_in_press",2),"kg/cm²",INK],["⬆️ ไอเสีย",n("st_ex_press",2),"kg/cm²",INK],
+       ["🌡️ ขดลวด",n("gen_temp",1),"°C",gt==null?INK:gt>=GEN_LIMIT?BAD:gt>=GEN_WARN?IMP:GOOD]]];
+    g.fillStyle="#e3e8ee"; g.fillRect(56,BY+RH-1,W-112,2);
+    rowsB.forEach((seg,ri)=>{ const segW=(W-80)/seg.length, ry=BY+ri*RH;
+      seg.forEach(([lb,v,u,c],i)=>{ const x=40+i*segW, my=ry+RH/2+11;
+        if(i) { g.fillStyle="#e3e8ee"; g.fillRect(x,ry+10,2,RH-20); }
+        txt(lb,x+18,my,19,MUT,"600");
+        txt(v,x+segW-16-(u?(g.font=`600 19px ${FONT}`,g.measureText(" "+u).width):0),my+2,30,c,"700","right");
+        if(u) txt(u,x+segW-16,my,19,MUT,"600","right"); }); }); }
   const hrs=hourlyMW(dk), cur=new Set(hrs.map((h,i)=>h&&h.rec===r?i:-1).filter(i=>i>=0));
   const cx=56,cy=GY+GH-48,ch=Y(240,210),cw=(GW-32)/24, maxV=Math.max(4.5,...hrs.map(h=>h?h.mw:0))*1.12;
   const hline=(v,col,lb)=>{ const yy=cy-ch*(v/maxV); g.strokeStyle=col; g.setLineDash([10,8]); g.lineWidth=3; g.beginPath(); g.moveTo(cx,yy); g.lineTo(cx+GW-32,yy); g.stroke(); g.setLineDash([]); };
@@ -1151,12 +1189,12 @@ $("btnExXlsx").onclick=async()=>{ const btn=$("btnExXlsx");
     const inR=r=>{ const d=dayOf(r); return d>=a&&d<=b; };
     const list=rows.filter(inR);
     // 1) รายรอบ
-    const H1=["วันที่ (ตัดยอด)","วันที่บันทึก","เวลา","เหตุการณ์","ทีม/กะ",...(METERS?["52G","IDF 160T","Refine 9N","ACB5N"]:["kWH- (ขาย)","kWH+ (รับ)"]),"มิเตอร์สุทธิ kWh","ขาย MWh","ชม.","เฉลี่ย MW","รับเข้า MWh","เหตุผล",...(METERS?["ลูกหีบ rpm","ไอดี °C","ไอดี kg/cm²","ไอเสีย kg/cm²","Gen2 ขดลวด °C"]:["STG1 MW","STG2 MW","รวม STG MW","ลูกหีบ rpm"]),"รูป"];
+    const H1=["วันที่ (ตัดยอด)","วันที่บันทึก","เวลา","เหตุการณ์","ทีม/กะ",...(METERS?["52G","IDF 160T","Refine 9N","ACB5N"]:["kWH- (ขาย)","kWH+ (รับ)"]),"มิเตอร์สุทธิ kWh","ขาย MWh","ชม.","เฉลี่ย MW","รับเข้า MWh","เหตุผล",...(METERS?["Gen1 MW","Gen2 MW","Gen รวม MW","ลูกหีบ rpm","ไอดี °C","ไอดี kg/cm²","ไอเสีย kg/cm²","Gen2 ขดลวด °C"]:["STG1 MW","STG2 MW","รวม STG MW","ลูกหีบ rpm"]),"รูป"];
     const A1=[H1, ...list.map(r=>{ const ev=r.manual?"ยอดยกมา":evOf(r)==="stop"?"หยุดขายไฟ":evOf(r)==="start"?"เริ่มขายไฟ":"";
       return [dayOf(r),r.rec_date,r.rec_time,ev,r.manual?"":teamTxt(r.shift||""),
         ...(METERS?["m_52g","m_idf","m_ref","m_acb"].map(k=>r[k]!=null?+r[k]:null):[r2(r.meter_kwh,0),r2(r.kwh_import,0)]),
         r.manual?null:r2(r.meter_kwh,0), r2(r.mwh), r2(r.hrs,2), r2(r.mw,2), r2(r.imp), r.import_reason||"",
-        ...(METERS?["mill_rpm","st_in_temp","st_in_press","st_ex_press","gen_temp"].map(k=>r[k]!=null?+r[k]:null):[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,r.mill_rpm!=null?+r.mill_rpm:null]),
+        ...(METERS?[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,...["mill_rpm","st_in_temp","st_in_press","st_ex_press","gen_temp"].map(k=>r[k]!=null?+r[k]:null)]:[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,r.mill_rpm!=null?+r.mill_rpm:null]),
         (r.images||[]).join(" ")]; })];
     // 2) รายวัน
     const byDay=totalsBy(dayOf), days=[]; for(let d=a; d<=b; d=addDays(d,1)) days.push(d);
