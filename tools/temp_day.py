@@ -1,4 +1,4 @@
-"""สรุปเช็คชื่อพนักงานชั่วคราวทั้งวัน (กะหลัก 3 กะ + กะ 19:00/08:00 ถ้ามีชั่วคราวเข้า) — ส่งให้ tawan คนเดียว
+"""สรุปเช็คชื่อพนักงานชั่วคราวทั้งวัน (แสดงเฉพาะกะที่มีชั่วคราวเข้าตามตารางกะ) — ส่งให้ tawan คนเดียว
 ใช้: python3 tools/temp_day.py <YYYY-MM-DD> <att_f2.json> <att_f3.json>  → JSON {"subject","text"}"""
 import json, sys, subprocess, pathlib, re
 HERE = pathlib.Path(__file__).resolve().parent
@@ -7,9 +7,10 @@ blocks, miss, cols = [], {"โรง 2": [], "โรง 3": []}, []
 SN = {'07:00':'กะเช้า','08:00':'เวลาปกติ','15:00':'กะบ่าย','19:00':'กะดึก 19:00','23:00':'กะดึก'}
 run = lambda st: json.loads(subprocess.check_output([sys.executable, str(HERE/"temp_report.py"), d, st, a2, a3]))
 res = {st: run(st) for st in ("07:00", "08:00", "15:00", "19:00", "23:00")}
-# กะหลัก 07/15/23 แสดงเสมอ; กะพิเศษ (08:00 ปกติ, 19:00 กะยาว 19–07) แสดงเฉพาะวันที่มีชั่วคราวเข้า
+# แสดงเฉพาะกะที่มีพนักงานชั่วคราวเข้าตามตารางกะวันนั้น (วันปกติ 07/15/23 = 3 กะ, วันกะยาว 07–19 + 19–07 = 2 กะ)
+# ถ้าวันนั้นไม่มีชั่วคราวเข้าเลย (เช่น ไม่มีตาราง) แสดง 3 กะหลักแบบเดิม
 has = lambda st: any(not p.endswith("ไม่มีชั่วคราว") for p in res[st]["subject"].split(" | ")[1:])
-for st in [s for s in res if s in ("07:00", "15:00", "23:00") or has(s)]:
+for st in [s for s in res if has(s)] or ["07:00", "15:00", "23:00"]:
     j = res[st]
     body = j["text"].split("\n", 2)[2]  # ตัดบรรทัด "👷 ..." และวันที่ออก
     cols.append((j['text'].split(chr(10))[1].split(' ',1)[1], {re.search(r'โรง (\d)', pp).group(1): pp.strip().split(chr(10)) for pp in body.split(chr(10)*2) if re.search(r'โรง (\d)', pp)}))
