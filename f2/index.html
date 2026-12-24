@@ -146,10 +146,10 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
     <div id="mtrBox" style="display:none">
       <div class="step"><span class="no">2</span> กรอกเลขหน้ามิเตอร์ (มีจุดทศนิยมได้ · เว็บคูณ 100 ให้)</div>
       <div class="mtrGrid">
-        <div><label>⚡ 52G (ผลิต)</label><input id="m_52g" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_52g_kwh"></small></div>
-        <div><label>IDF 160T (โหลด)</label><input id="m_idf" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_idf_kwh"></small></div>
-        <div><label>Refine 9N <small>(ไม่บังคับ)</small></label><input id="m_ref" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_ref_kwh"></small></div>
-        <div><label>ACB5N <small>(ไม่บังคับ)</small></label><input id="m_acb" inputmode="decimal" placeholder="เลขหน้ามิเตอร์"><small class="kwhLbl" id="m_acb_kwh"></small></div>
+        <div><label>⚡ 52G (ผลิต)</label><input id="m_52g" inputmode="decimal"><small class="kwhLbl" id="m_52g_kwh"></small></div>
+        <div><label>IDF 160T (โหลด)</label><input id="m_idf" inputmode="decimal"><small class="kwhLbl" id="m_idf_kwh"></small></div>
+        <div><label>Refine 9N <small>(ไม่บังคับ)</small></label><input id="m_ref" inputmode="decimal"><small class="kwhLbl" id="m_ref_kwh"></small></div>
+        <div><label>ACB5N <small>(ไม่บังคับ)</small></label><input id="m_acb" inputmode="decimal"><small class="kwhLbl" id="m_acb_kwh"></small></div>
       </div>
       <div id="mtrCalc"></div>
       <div id="procBox">
@@ -162,13 +162,13 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
         </div>
         <div id="photoBoxG"></div><div id="aiBoxG"></div>
         <div class="mtrGrid">
-          <div><label>⚡ Gen1 (kW)</label><input id="p_g1" inputmode="decimal" placeholder="kW เช่น 4461"></div>
-          <div><label>⚡ Gen2 (kW)</label><input id="p_g2" inputmode="decimal" placeholder="kW เช่น 4224"></div>
-          <div><label>⚙️ รอบลูกหีบ (rpm)</label><input id="p_mill" inputmode="decimal" placeholder="2000–8000 · หยุดหีบใส่ 0"></div>
-          <div><label>🌡️ ขดลวด Gen2 (°C)</label><input id="p_gen" inputmode="decimal" placeholder="°C"><small class="kwhLbl">เตือน ≥ 120 °C · สูงสุด 155 °C (ฉนวน Class F)</small></div>
-          <div><label>🔥 อุณหภูมิไอดี (°C)</label><input id="p_tin" inputmode="decimal" placeholder="°C"></div>
-          <div><label>⬇️ แรงดันไอดี (kg/cm²)</label><input id="p_pin" inputmode="decimal" placeholder="kg/cm²"></div>
-          <div><label>⬆️ แรงดันไอเสีย (kg/cm²)</label><input id="p_pex" inputmode="decimal" placeholder="kg/cm²"></div>
+          <div><label>⚡ Gen1 (kW)</label><input id="p_g1" inputmode="decimal"></div>
+          <div><label>⚡ Gen2 (kW)</label><input id="p_g2" inputmode="decimal"></div>
+          <div><label>⚙️ รอบลูกหีบ (rpm) <small>หยุดหีบใส่ 0</small></label><input id="p_mill" inputmode="decimal"></div>
+          <div><label>🌡️ ขดลวด Gen2 (°C)</label><input id="p_gen" inputmode="decimal"><small class="kwhLbl">เตือน ≥ 120 °C · สูงสุด 155 °C (ฉนวน Class F)</small></div>
+          <div><label>🔥 อุณหภูมิไอดี (°C)</label><input id="p_tin" inputmode="decimal"></div>
+          <div><label>⬇️ แรงดันไอดี (kg/cm²)</label><input id="p_pin" inputmode="decimal"></div>
+          <div><label>⬆️ แรงดันไอเสีย (kg/cm²)</label><input id="p_pex" inputmode="decimal"></div>
         </div>
         <div id="procCalc"></div>
       </div>
@@ -187,8 +187,8 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
     <div id="aiBox"></div>
     <div class="step"><span class="no">3</span> ตรวจตัวเลข</div>
     <div class="grid">
-      <div><label>kWH- (ขายออก) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fMinus" placeholder="พิมพ์ตัวเลขตามรูป" inputmode="numeric"></div>
-      <div><label>kWH+ (รับเข้า) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fPlus" placeholder="พิมพ์ตัวเลขตามรูป" inputmode="numeric"></div>
+      <div><label>kWH- (ขายออก) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fMinus" inputmode="numeric"></div>
+      <div><label>kWH+ (รับเข้า) · <span class="srcLbl">อ่านจากรูป</span></label><input id="fPlus" inputmode="numeric"></div>
     </div>
     <div class="row" id="manualRow" style="display:none"><button class="pri" id="btnManual">✔️ ตรวจตัวเลขที่พิมพ์</button> <button id="btnRetryAI">🔄 ให้ AI อ่านอีกครั้ง</button></div>
     <label id="confirmRow" style="display:none" class="confirm">
@@ -202,16 +202,16 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
       <div class="photo" id="photoBox2"></div>
       <div id="aiBox2"></div>
       <div class="grid">
-        <div><label>STG1 kW (GE01 P)</label><input id="fStg1" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
-        <div><label>STG2 kW (GE02 P)</label><input id="fStg2" inputmode="decimal" placeholder="อ่านจากรูป / พิมพ์ได้"></div>
-        <div><label>⚙️ รอบลูกหีบ (rpm ฝั่งมอเตอร์)</label><input id="fMill" inputmode="decimal" placeholder="วัดฝั่งมอเตอร์ 500–1000 · หยุดหีบใส่ 0"></div>
+        <div><label>STG1 kW (GE01 P)</label><input id="fStg1" inputmode="decimal"></div>
+        <div><label>STG2 kW (GE02 P)</label><input id="fStg2" inputmode="decimal"></div>
+        <div><label>⚙️ รอบลูกหีบ (rpm ฝั่งมอเตอร์) <small>หยุดหีบใส่ 0</small></label><input id="fMill" inputmode="decimal"></div>
       </div>
       <div style="font-weight:700;margin:12px 0 4px">💨 PRDS No.1–4 <small style="font-weight:400">(ตัวที่ไม่ได้ใช้ใส่ 0)</small></div>
       <div class="grid">
-        <div><label>PRDS No.1 — Flow (t/h)</label><input id="fPr1" inputmode="decimal" placeholder="t/h"></div>
-        <div><label>PRDS No.2 — Flow (t/h)</label><input id="fPr2" inputmode="decimal" placeholder="t/h"></div>
-        <div><label>PRDS No.3 — เปิดวาล์ว (%)</label><input id="fPr3" inputmode="decimal" placeholder="% วาล์ว"></div>
-        <div><label>PRDS No.4 — Flow (t/h)</label><input id="fPr4" inputmode="decimal" placeholder="t/h"></div>
+        <div><label>PRDS No.1 — Flow (t/h)</label><input id="fPr1" inputmode="decimal"></div>
+        <div><label>PRDS No.2 — Flow (t/h)</label><input id="fPr2" inputmode="decimal"></div>
+        <div><label>PRDS No.3 — เปิดวาล์ว (%)</label><input id="fPr3" inputmode="decimal"></div>
+        <div><label>PRDS No.4 — Flow (t/h)</label><input id="fPr4" inputmode="decimal"></div>
       </div>
       <div id="stgCalc"></div>
     </div>
@@ -219,7 +219,7 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
     <div id="reasonBox" style="display:none;margin-top:10px">
       <label id="reasonLbl">⚠️ มีไฟรับเข้า — เลือกเหตุผล</label>
       <div class="reasons" id="reasonBtns"></div>
-      <input id="reasonText" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)">
+      <input id="reasonText" aria-label="รายละเอียดเพิ่มเติม">
     </div>
     <div class="step"><span class="no" id="saveNo">4</span> บันทึก</div>
     <button class="pri big xl" id="btnSave" disabled>💾 บันทึก</button>
@@ -253,9 +253,9 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
     <div class="msg" style="color:var(--mut)">ใส่ยอดขายไฟรวมของวันนั้น (kWh) — ใช้เฉพาะช่วงที่ยังไม่ได้กรอกมิเตอร์ในเว็บ</div>
     <div class="grid">
       <div><label>วันที่</label><input type="date" id="manDay"></div>
-      <div><label>ยอดขายไฟ (kWh)</label><input id="manKwh" inputmode="numeric" placeholder="เช่น 3670"></div>
+      <div><label>ยอดขายไฟ (kWh)</label><input id="manKwh" inputmode="numeric"></div>
       <div><label>ครอบคลุมกี่ชั่วโมง</label><input id="manHrs" inputmode="numeric" value="24"></div>
-      <div><label>หมายเหตุ</label><input id="manNote" placeholder="เช่น ถึง 08:00"></div>
+      <div><label>หมายเหตุ</label><input id="manNote"></div>
     </div>
     <div class="row"><button class="pri" id="manSave">💾 บันทึกยอดยกมา</button></div>
     <div class="msg" id="manMsg"></div>
@@ -494,7 +494,7 @@ $("reasonBtns").innerHTML = REASONS.map(r=>`<button type="button" data-r="${esc(
 let editingId=null, editRow=null, photo=null /*{blob,url}*/, ai=null /*{minus,plus,raw}*/, reason=null, lastReport=null, manual=false;
 function setManual(on){
   manual=on; $("manualRow").style.display=on?"":"none";
-  ["fMinus","fPlus"].forEach(id=>{ $(id).readOnly=false; $(id).placeholder="พิมพ์ตัวเลขตามรูป"; });
+  ["fMinus","fPlus"].forEach(id=>{ $(id).readOnly=false; });
   document.querySelectorAll(".srcLbl").forEach(x=>x.textContent=on?"พิมพ์เอง":"อ่านจากรูป / แก้ได้");
 }
 // พิมพ์/แก้ตัวเลขเองได้ทุกเมื่อ → ต้องกด ✔️ ตรวจตัวเลข ก่อนบันทึก
@@ -1003,7 +1003,7 @@ function renderAtt(){
     return `<div class="person${st.status==="ลา"?" leave":""}" data-id="${id}"><div class="nm">${esc(p.name)}${p.role==="Temporary"?'<span class="tmpTag">ชั่วคราว</span>':""}<small>${esc(p.role)} · ${esc(p.crew?crewTeam(p):'-')} · วันนี้: ${esc(codeTxt(sc[id]))}${off?' · <b>นอกตาราง</b>':''}</small></div>
       <div class="st">${["มา","สาย","ลา","ขาด"].map(s=>`<button data-s="${s}" class="${st.status===s?'on':''}">${s}</button>`).join(" ")}</div>
       <div class="lv">ประเภทลา: ${LEAVES.map(x=>`<button type="button" data-lv="${x}" class="${st.lt===x?'on':''}">${x}</button>`).join(" ")}</div>
-      <input placeholder="${notePh(st.status)}" value="${esc(st.note||'')}"></div>`; }).join("")
+      <input aria-label="${notePh(st.status)}" value="${esc(st.note||'')}"></div>`; }).join("")
     : `<p>ตารางกะไม่มีคนเข้ารอบนี้ในวันที่เลือก</p>`;
   const chips=c=>P.filter(p=>sc[p.id]===c).map(p=>`<span class="chip">${esc(p.name)}</span>`).join("");
   $("aOff").innerHTML=(chips("หยุด")?`วันหยุดตามตาราง: ${chips("หยุด")}<br>`:"")+(chips("ปกติ")?`เวลาปกติ 08–17: ${chips("ปกติ")}`:"")+(ROSTER.sched[d]?"":"⚠️ วันที่นี้ไม่อยู่ในตารางกะ (มีถึง 31 มี.ค. 2027)");
@@ -1017,7 +1017,7 @@ $("aList").onclick=e=>{
   attState[id].status = attState[id].status===b.dataset.s ? null : b.dataset.s;
   b.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.s===attState[id].status));
   const row=b.closest(".person"); row.classList.toggle("leave",attState[id].status==="ลา"); row.classList.remove("need");
-  row.querySelector("input").placeholder=notePh(attState[id].status); };
+  row.querySelector("input").setAttribute("aria-label",notePh(attState[id].status)); };
 $("aList").oninput=e=>{ if(e.target.tagName!=="INPUT") return; const id=e.target.closest(".person").dataset.id; attState[id]=attState[id]||{}; attState[id].note=e.target.value; if(!leaveBad(attState[id])) e.target.closest(".person").classList.remove("need"); };
 $("aAddBtn").onclick=()=>{ const id=$("aAdd").value; if(id && !extra.includes(id)){ extra.push(id); renderAtt(); } };
 $("aDate").onchange=loadAtt; $("aShift").onchange=loadAtt;
@@ -1350,7 +1350,7 @@ function renderImp(){
   <div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>วันที่</th><th>เวลา</th><th class="num">kWH-</th><th class="num">ขาย MWh</th><th class="num">MW</th><th class="num">รับเข้า kWh</th><th>สถานะ / เหตุผลรับเข้า</th></tr></thead><tbody>
   ${impRows.map((x,i)=>`<tr><td>${x.date.slice(8)}/${x.date.slice(5,7)}</td><td>${x.time}</td><td class="num">${x.minus.toLocaleString()}</td>
     <td class="num">${f(x.mwh,3)}</td><td class="num ${x.mw!=null?(+x.mw.toFixed(2)>=TARGET_HR?'good':'low'):''}">${f(x.mw,2)}</td><td class="num ${x.imp>0?'imp':''}">${x.imp!=null?x.imp.toLocaleString():"–"}</td>
-    <td>${x.status==="new"?(x.imp>0?`<select data-ir="${i}"><option value="">— เลือกเหตุผล —</option>${opt}</select> <input data-it="${i}" placeholder="รายละเอียด" style="max-width:140px">`:"🆕 ใหม่")
+    <td>${x.status==="new"?(x.imp>0?`<select data-ir="${i}"><option value="">— เลือกเหตุผล —</option>${opt}</select> <input data-it="${i}" aria-label="รายละเอียด" style="max-width:140px">`:"🆕 ใหม่")
       :x.status==="same"?"✅ "+x.msg:x.status==="diff"?"⚠️ "+esc(x.msg):"❌ "+esc(x.msg)}</td></tr>`).join("")}
   </tbody></table></div>
   <div class="row"><button class="pri" id="btnImpSave" ${nNew?"":"disabled"}>💾 บันทึก ${nNew} รอบใหม่</button><button id="btnImpClear">ปิด</button></div><div id="impMsg"></div>`;
