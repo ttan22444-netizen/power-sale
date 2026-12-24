@@ -244,7 +244,7 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
     </div>
     <div class="kpis" id="dayKpi"></div>
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th class="num stgCol">STG1 MW</th><th class="num stgCol">STG2 MW</th><th class="num stgCol">ลูกหีบ rpm</th><th class="num stgCol">PRDS1 t/h</th><th class="num stgCol">PRDS2 t/h</th><th class="num stgCol">PRDS3 %วาล์ว</th><th class="num stgCol">PRDS4 t/h</th><th class="num procCol">Gen1 MW</th><th class="num procCol">Gen2 MW</th><th class="num procCol">ลูกหีบ rpm</th><th class="num procCol">ไอดี °C</th><th class="num procCol">ไอดี kg/cm²</th><th class="num procCol">ไอเสีย kg/cm²</th><th class="num procCol">Gen2 °C</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
+      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th class="num stgCol">STG1 MW</th><th class="num stgCol">STG2 MW</th><th class="num stgCol">ลูกหีบ rpm</th><th class="num stgCol">PRDS1 t/h</th><th class="num stgCol">PRDS2 t/h</th><th class="num stgCol">PRDS3 %วาล์ว</th><th class="num stgCol">PRDS4 t/h</th><th class="num stgCol">PRDS รวม t/h</th><th class="num procCol">Gen1 MW</th><th class="num procCol">Gen2 MW</th><th class="num procCol">ลูกหีบ rpm</th><th class="num procCol">ไอดี °C</th><th class="num procCol">ไอดี kg/cm²</th><th class="num procCol">ไอเสีย kg/cm²</th><th class="num procCol">Gen2 °C</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
       <tbody id="tbody"><tr><td colspan="8">กำลังโหลด…</td></tr></tbody>
     </table></div>
   </div>
@@ -706,6 +706,8 @@ async function takePhoto2(file){
 }
 // PRDS (โรง 3): No.1/2/4 = Flow t/h, No.3 ไม่มีตัววัด Flow = % เปิดวาล์ว — บังคับเฉพาะรอบปัจจุบัน
 const PRDS=[{k:"prds1_th",id:"fPr1",nm:"No.1",u:"t/h"},{k:"prds2_th",id:"fPr2",nm:"No.2",u:"t/h"},{k:"prds3_pct",id:"fPr3",nm:"No.3",u:"% วาล์ว"},{k:"prds4_th",id:"fPr4",nm:"No.4",u:"t/h"}];
+// Flow รวม = No.1+2+4 (No.3 เป็น % วาล์ว ไม่นับ) — คิดเมื่อครบทั้ง 3 ตัว
+const prdsSum=r=>{ const v=["prds1_th","prds2_th","prds4_th"].map(k=>r[k]==null?NaN:+r[k]); return v.every(Number.isFinite)?+(v[0]+v[1]+v[2]).toFixed(2):null; };
 function evalStg(){
   stg=null; if(!STG) return;
   $("stgBox").style.display = evt ? "none" : "";
@@ -722,7 +724,7 @@ function evalStg(){
   const pmiss=PRDS.filter(p=>!Number.isFinite(decIn(p.id)));
   if(pmiss.length && !editingId && !backfill){ show("กรอก PRDS ให้ครบ: "+pmiss.map(p=>`${p.nm} (${p.u})`).join(", ")+" · ไม่ได้ใช้ใส่ 0","info"); return checkSave(); }
   stg={stg1:s1,stg2:s2,mill};
-  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ${mill===0?"ลูกหีบ: หยุดหีบ (0 rpm)":"ลูกหีบ "+f(mill,0)+" rpm"}`+(pmiss.length<4?"\nPRDS "+PRDS.map(p=>{ const v=decIn(p.id); return `${p.nm} <b>${Number.isFinite(v)?f(v,1):"–"}</b> ${p.u}`; }).join(" · "):""),"ok");
+  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ${mill===0?"ลูกหีบ: หยุดหีบ (0 rpm)":"ลูกหีบ "+f(mill,0)+" rpm"}`+(pmiss.length<4?"\nPRDS "+PRDS.map(p=>{ const v=decIn(p.id); return `${p.nm} <b>${Number.isFinite(v)?f(v,1):"–"}</b> ${p.u}`; }).join(" · ")+(()=>{ const t=prdsSum(Object.fromEntries(PRDS.map(p=>[p.k,decIn(p.id)]))); return t==null?"":`\nFlow รวม No.1+2+4 = <b>${f(t,1)} t/h</b>`; })():""),"ok");
   checkSave();
 }
 ["fStg1","fStg2","fMill",...PRDS.map(p=>p.id)].forEach(id=>$(id).addEventListener("input",evalStg));
@@ -902,7 +904,7 @@ function renderDay(){
     const ev=evOf(r), evTag=ev==="stop"?'<br><b style="color:#c0392b">⛔ หยุด</b>':ev==="start"?'<br><b style="color:#14864a">▶ เริ่ม</b>':"";
     return `<tr${ev?' style="background:#fff4e5"':''}><td>${r.rec_date!==d?"24:00":esc(r.rec_time)}${evTag}</td><td class="num">${f(r.meter_mwh,3)}</td>
       <td class="num ${cls}">${f(r.mwh,3)}</td><td class="num ${cls}">${f(r.mw,2)}</td>
-      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm==null?"-":+r.mill_rpm===0?"หยุดหีบ":f(+r.mill_rpm,0)}</td>${PRDS.map(p=>`<td class="num">${r[p.k]==null?"-":f(+r[p.k],1)}</td>`).join("")}`}${METERS?procTds(r):""}<td>${esc(r.import_reason||'')}</td>
+      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm==null?"-":+r.mill_rpm===0?"หยุดหีบ":f(+r.mill_rpm,0)}</td>${PRDS.map(p=>`<td class="num">${r[p.k]==null?"-":f(+r[p.k],1)}</td>`).join("")}<td class="num"><b>${prdsSum(r)==null?"-":f(prdsSum(r),1)}</b></td>`}${METERS?procTds(r):""}<td>${esc(r.import_reason||'')}</td>
       <td>${(r.images||[]).map(u=>`<img src="${esc(u)}" data-v="${esc(u)}">`).join("")}</td>
       <td><button data-e="${r.id}" title="แก้ไข">✏️</button> <button data-rp="${r.id}" title="Report">📄</button></td></tr>`; }).join("")
     : `<tr><td colspan="8">ยังไม่มีข้อมูลวันนี้</td></tr>`;
@@ -1177,7 +1179,7 @@ async function makeReport(d,t,opt={}){
       txt("❌ "+parts.join(" · "),TX,GY+100,32,BAD,"700","left",AW-52); }
     if(att.length) txt(`มา ${nPres}/${nSched}`,AX+AW-26,GY+48,28,nPres>=nSched?GOOD:BAD,"700","right");
     const PY=GY+AH+16, PH=GH-AH-16, cw4=(AW-20)/4; box(AX,PY,AW,PH,"#fff");
-    txt("💨 PRDS",TX,PY+46,32,MUT,"600"); txt("Flow (t/h) · No.3 = % เปิดวาล์ว",AX+AW-26,PY+44,24,MUT,"600","right");
+    txt("💨 PRDS",TX,PY+46,32,MUT,"600"); const pT=prdsSum(r); txt(`รวม No.1+2+4 = ${pT==null?"–":f(pT,1)} t/h`,AX+AW-26,PY+46,34,pT==null?MUT:"#0b69c7","700","right",AW-220);
     PRDS.forEach((p,i)=>{ const x=AX+10+i*cw4, mid=x+cw4/2, v=r[p.k];
       if(i){ g.fillStyle="#e3e8ee"; g.fillRect(x,PY+68,2,PH-84); }
       txt(p.nm,mid,PY+92,26,MUT,"700","center");
@@ -1241,12 +1243,12 @@ $("btnExXlsx").onclick=async()=>{ const btn=$("btnExXlsx");
     const inR=r=>{ const d=dayOf(r); return d>=a&&d<=b; };
     const list=rows.filter(inR);
     // 1) รายรอบ
-    const H1=["วันที่ (ตัดยอด)","วันที่บันทึก","เวลา","เหตุการณ์","ทีม/กะ",...(METERS?["52G","IDF 160T","Refine 9N","ACB5N"]:["kWH- (ขาย)","kWH+ (รับ)"]),"มิเตอร์สุทธิ kWh","ขาย MWh","ชม.","เฉลี่ย MW","รับเข้า MWh","เหตุผล",...(METERS?["Gen1 MW","Gen2 MW","Gen รวม MW","ลูกหีบ rpm","ไอดี °C","ไอดี kg/cm²","ไอเสีย kg/cm²","Gen2 ขดลวด °C"]:["STG1 MW","STG2 MW","รวม STG MW","ลูกหีบ rpm","PRDS1 t/h","PRDS2 t/h","PRDS3 %วาล์ว","PRDS4 t/h"]),"รูป"];
+    const H1=["วันที่ (ตัดยอด)","วันที่บันทึก","เวลา","เหตุการณ์","ทีม/กะ",...(METERS?["52G","IDF 160T","Refine 9N","ACB5N"]:["kWH- (ขาย)","kWH+ (รับ)"]),"มิเตอร์สุทธิ kWh","ขาย MWh","ชม.","เฉลี่ย MW","รับเข้า MWh","เหตุผล",...(METERS?["Gen1 MW","Gen2 MW","Gen รวม MW","ลูกหีบ rpm","ไอดี °C","ไอดี kg/cm²","ไอเสีย kg/cm²","Gen2 ขดลวด °C"]:["STG1 MW","STG2 MW","รวม STG MW","ลูกหีบ rpm","PRDS1 t/h","PRDS2 t/h","PRDS3 %วาล์ว","PRDS4 t/h","PRDS รวม 1+2+4 t/h"]),"รูป"];
     const A1=[H1, ...list.map(r=>{ const ev=r.manual?"ยอดยกมา":evOf(r)==="stop"?"หยุดขายไฟ":evOf(r)==="start"?"เริ่มขายไฟ":"";
       return [dayOf(r),r.rec_date,r.rec_time,ev,r.manual?"":teamTxt(r.shift||""),
         ...(METERS?["m_52g","m_idf","m_ref","m_acb"].map(k=>r[k]!=null?+r[k]:null):[r2(r.meter_kwh,0),r2(r.kwh_import,0)]),
         r.manual?null:r2(r.meter_kwh,0), r2(r.mwh), r2(r.hrs,2), r2(r.mw,2), r2(r.imp), r.import_reason||"",
-        ...(METERS?[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,...["mill_rpm","st_in_temp","st_in_press","st_ex_press","gen_temp"].map(k=>r[k]!=null?+r[k]:null)]:[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,r.mill_rpm!=null?+r.mill_rpm:null,...PRDS.map(p=>r[p.k]!=null?+r[p.k]:null)]),
+        ...(METERS?[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,...["mill_rpm","st_in_temp","st_in_press","st_ex_press","gen_temp"].map(k=>r[k]!=null?+r[k]:null)]:[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,r.mill_rpm!=null?+r.mill_rpm:null,...PRDS.map(p=>r[p.k]!=null?+r[p.k]:null),prdsSum(r)]),
         (r.images||[]).join(" ")]; })];
     // 2) รายวัน
     const byDay=totalsBy(dayOf), days=[]; for(let d=a; d<=b; d=addDays(d,1)) days.push(d);
