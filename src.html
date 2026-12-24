@@ -195,10 +195,10 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
       <input type="checkbox" id="fConfirm"> ดูรูปแล้ว ตัวเลขตรงกับแถว <b id="confirmRowTime"></b></label>
     <div id="stgBox">
       <div class="step"><span class="no">4</span> STG1 / STG2 + รอบลูกหีบ</div>
-      <button class="pri big" id="btnCam2">📷 ถ่ายรูปจอ Power Management</button>
+      <button class="pri big" id="btnCam2">📷 ถ่ายรูปจอ</button>
       <input type="file" id="fCam2" accept="image/*" capture="environment" hidden>
       <input type="file" id="fFile2" accept="image/*" hidden>
-      <div class="hint">ถ่ายจอ <b>Power Management</b> ให้เห็นกล่องเขียว <b>GE01 P (kW)</b> และ <b>GE02 P (kW)</b> · <a href="#" id="btnFile2">แนบไฟล์รูป</a></div>
+      <div class="hint">ถ่ายจอให้เห็นกล่องเขียว <b>GE01 P (kW)</b> และ <b>GE02 P (kW)</b> · <a href="#" id="btnFile2">แนบไฟล์รูป</a></div>
       <div class="photo" id="photoBox2"></div>
       <div id="aiBox2"></div>
       <div class="grid">
@@ -687,7 +687,7 @@ $("btnFile2").onclick=e=>{ e.preventDefault(); $("fFile2").click(); };
 $("fCam2").onchange=$("fFile2").onchange=e=>{ const x=e.target.files[0]; e.target.value=""; if(x) takePhoto2(x); };
 async function takePhoto2(file){
   const j=await toJpeg(file); photo2={blob:j.blob,url:URL.createObjectURL(j.blob)};
-  $("photoBox2").innerHTML=`<img src="${photo2.url}" alt="รูปจอ Power Management" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'">`;
+  $("photoBox2").innerHTML=`<img src="${photo2.url}" alt="รูปจอ" onclick="$('viewerImg').src=this.src;$('viewer').style.display='flex'">`;
   if(j.bright<45){ aiMsg2("❌ รูปมืดเกินไป — ถ่ายใหม่","bad"); photo2=null; return evalStg(); }
   aiMsg2("⏳ AI กำลังอ่าน GE01 P / GE02 P (kW) จากรูป… (อาจใช้เวลาถึง 2 นาที)","info"); $("btnCam2").disabled=true;
   try{
@@ -695,7 +695,7 @@ async function takePhoto2(file){
       body:JSON.stringify({image:await b64(j.blob),media_type:"image/jpeg",kind:"stg"})});
     const out=await res.json().catch(()=>({error:"HTTP "+res.status}));
     if(!res.ok||out.error) throw new Error(out.error||("HTTP "+res.status));
-    if(out.quality && out.quality!=="ok") throw new Error({blurry:"รูปเบลอ",dark:"รูปมืด",not_scada:"ไม่ใช่จอ Power Management"}[out.quality]||"รูปไม่ชัด");
+    if(out.quality && out.quality!=="ok") throw new Error({blurry:"รูปเบลอ",dark:"รูปมืด",not_scada:"ไม่ใช่จอ GE01 / GE02"}[out.quality]||"รูปไม่ชัด");
     const ok=v=>v!=null&&v!==""&&Number.isFinite(+v);
     const k1=out.ge01_kw??out.stg1, k2=out.ge02_kw??out.stg2;
     if(!ok(k1)||!ok(k2)) throw new Error("อ่านค่า GE01 P / GE02 P ไม่ได้");
@@ -717,8 +717,8 @@ function evalStg(){
   const tSlot=tsOf($("fDate").value,fT()), backfill=!editingId && tSlot<Date.now()-3*3.6e6;
   if(backfill && !photo2 && [s1,s2,mill].every(v=>!Number.isFinite(v)) && ["fStg1","fStg2","fMill"].every(id=>!$(id).value.trim())){
     stg={}; show("📝 รอบย้อนหลัง — ไม่ต้องใส่ STG / รอบลูกหีบ / PRDS (ข้ามขั้นนี้ได้เลย)","info"); return checkSave(); }
-  if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ Power Management ด้วย)":""}`,"info"); return checkSave(); }
-  if(needPhoto){ show("📷 ถ่ายรูปจอ Power Management ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
+  if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ ด้วย)":""}`,"info"); return checkSave(); }
+  if(needPhoto){ show("📷 ถ่ายรูปจอ ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
   const pmiss=PRDS.filter(p=>!Number.isFinite(decIn(p.id)));
   if(pmiss.length && !editingId && !backfill){ show("กรอก PRDS ให้ครบ: "+pmiss.map(p=>`${p.nm} (${p.u})`).join(", ")+" · ไม่ได้ใช้ใส่ 0","info"); return checkSave(); }
   stg={stg1:s1,stg2:s2,mill};
