@@ -717,8 +717,8 @@ function evalStg(){
   const tSlot=tsOf($("fDate").value,fT()), backfill=!editingId && tSlot<Date.now()-3*3.6e6;
   if(backfill && !photo2 && [s1,s2,mill].every(v=>!Number.isFinite(v)) && ["fStg1","fStg2","fMill"].every(id=>!$(id).value.trim())){
     stg={}; show("📝 รอบย้อนหลัง — ไม่ต้องใส่ STG / รอบลูกหีบ / PRDS (ข้ามขั้นนี้ได้เลย)","info"); return checkSave(); }
-  if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอ ด้วย)":""}`,"info"); return checkSave(); }
-  if(needPhoto){ show("📷 ถ่ายรูปจอ ก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
+  if(![s1,s2,mill].every(Number.isFinite)){ show(`กรอกให้ครบ: STG1, STG2 และรอบลูกหีบ${needPhoto?" (ถ่ายรูปจอด้วย)":""}`,"info"); return checkSave(); }
+  if(needPhoto){ show("📷 ถ่ายรูปจอก่อน (ใช้เป็นหลักฐาน)","info"); return checkSave(); }
   const pmiss=PRDS.filter(p=>!Number.isFinite(decIn(p.id)));
   if(pmiss.length && !editingId && !backfill){ show("กรอก PRDS ให้ครบ: "+pmiss.map(p=>`${p.nm} (${p.u})`).join(", ")+" · ไม่ได้ใช้ใส่ 0","info"); return checkSave(); }
   stg={stg1:s1,stg2:s2,mill};
