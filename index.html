@@ -95,6 +95,9 @@
   .st button.on[data-s="ลา"]{background:var(--pri);color:#fff}
   .st button.on[data-s="ขาด"]{background:var(--bad);color:#fff}
   .person input{flex:1 1 160px;padding:8px}
+  .lv{display:none;flex:1 1 100%;gap:6px;flex-wrap:wrap;align-items:center;font-weight:700}
+  .person.leave .lv{display:flex} .lv button{padding:8px 14px;font-size:15px} .lv button.on{background:var(--pri);color:#fff}
+  .person.need{background:#fdecea;border-radius:10px;padding:10px 8px} .person.need input{border:2px solid var(--bad)}
   .chip{display:inline-block;background:#eef1f4;border-radius:12px;padding:2px 8px;font-size:12px;margin:2px}
   .reasons button{margin:0 6px 6px 0}.reasons button.on{background:var(--warn);color:#fff}
   .tmpTag{display:inline-block;background:#fff1e0;color:#c2410c;border:1px solid #fdba74;border-radius:999px;font-size:13px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:middle}
@@ -967,12 +970,17 @@ function fillShiftSel(){
 }
 $("aBy").innerHTML=`<option value="">— เลือก —</option>`+P.map(p=>`<option>${esc(p.name)}</option>`).join("");
 $("aAdd").innerHTML=`<option value="">เลือกชื่อ…</option>`+P.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(crewTeam(p))})</option>`).join("");
+// ลา → บังคับเลือกประเภท + ใส่เหตุผล (24 ธ.ค. 2026)
+const LEAVES=["ลาป่วย","ลากิจ","พักร้อน"], LEAVE_RE=/^(ลาป่วย|ลากิจ|พักร้อน)(?::\s*([\s\S]*))?$/;
+const leaveBad=v=>v.status==="ลา" && (!v.lt || !(v.note||"").trim());
+const notePh=st=>st==="ลา"?"เหตุผลที่ลา (ต้องใส่)":"หมายเหตุ";
 async function loadAtt(){
   fillShiftSel(); extra=[];
   const d=$("aDate").value, s=$("aShift").value;
   const {data,error}=await sb.from(ATT).select("*").eq("att_date",d).eq("shift_start",s);
   if(error){ $("aMsg").textContent="โหลดไม่ได้: "+error.message; $("aMsg").className="msg bad"; return []; }
-  attState={}; for(const r of data){ attState[r.emp_id]={status:r.status,note:r.note||""}; if(r.checked_by) $("aBy").value=r.checked_by; }
+  attState={}; for(const r of data){ const lv=r.status==="ลา"&&LEAVE_RE.exec(r.note||""); // note ของคนลา = "ลาป่วย: เหตุผล"
+    attState[r.emp_id]={status:r.status,lt:lv?lv[1]:"",note:lv?(lv[2]||""):(r.note||"")}; if(r.checked_by) $("aBy").value=r.checked_by; }
   renderAtt(); loadAttSum(); return data;
 }
 function scheduled(){ const sc=ROSTER.sched[$("aDate").value]||{}, codes=STARTS[$("aShift").value].codes; return P.filter(p=>codes.includes(sc[p.id])); }
@@ -980,25 +988,36 @@ function renderAtt(){
   const d=$("aDate").value, sc=ROSTER.sched[d]||{}, sch=scheduled();
   const ids=[...new Set([...sch.map(p=>p.id), ...Object.keys(attState), ...extra])];
   $("aList").innerHTML = ids.length ? ids.map(id=>{ const p=PBY[id]||{name:id,crew:"",role:""}, st=attState[id]||{}, off=!sch.some(x=>x.id===id);
-    return `<div class="person" data-id="${id}"><div class="nm">${esc(p.name)}${p.role==="Temporary"?'<span class="tmpTag">ชั่วคราว</span>':""}<small>${esc(p.role)} · ${esc(p.crew?crewTeam(p):'-')} · วันนี้: ${esc(codeTxt(sc[id]))}${off?' · <b>นอกตาราง</b>':''}</small></div>
+    return `<div class="person${st.status==="ลา"?" leave":""}" data-id="${id}"><div class="nm">${esc(p.name)}${p.role==="Temporary"?'<span class="tmpTag">ชั่วคราว</span>':""}<small>${esc(p.role)} · ${esc(p.crew?crewTeam(p):'-')} · วันนี้: ${esc(codeTxt(sc[id]))}${off?' · <b>นอกตาราง</b>':''}</small></div>
       <div class="st">${["มา","สาย","ลา","ขาด"].map(s=>`<button data-s="${s}" class="${st.status===s?'on':''}">${s}</button>`).join(" ")}</div>
-      <input placeholder="หมายเหตุ" value="${esc(st.note||'')}"></div>`; }).join("")
+      <div class="lv">ประเภทลา: ${LEAVES.map(x=>`<button type="button" data-lv="${x}" class="${st.lt===x?'on':''}">${x}</button>`).join(" ")}</div>
+      <input placeholder="${notePh(st.status)}" value="${esc(st.note||'')}"></div>`; }).join("")
     : `<p>ตารางกะไม่มีคนเข้ารอบนี้ในวันที่เลือก</p>`;
   const chips=c=>P.filter(p=>sc[p.id]===c).map(p=>`<span class="chip">${esc(p.name)}</span>`).join("");
   $("aOff").innerHTML=(chips("หยุด")?`วันหยุดตามตาราง: ${chips("หยุด")}<br>`:"")+(chips("ปกติ")?`เวลาปกติ 08–17: ${chips("ปกติ")}`:"")+(ROSTER.sched[d]?"":"⚠️ วันที่นี้ไม่อยู่ในตารางกะ (มีถึง 31 มี.ค. 2027)");
 }
-$("aList").onclick=e=>{ const b=e.target.closest("button[data-s]"); if(!b) return;
+$("aList").onclick=e=>{
+  const l=e.target.closest("button[data-lv]");
+  if(l){ const row=l.closest(".person"), v=attState[row.dataset.id]; v.lt=l.dataset.lv;
+    l.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===l)); if(!leaveBad(v)) row.classList.remove("need"); return; }
+  const b=e.target.closest("button[data-s]"); if(!b) return;
   const id=b.closest(".person").dataset.id; attState[id]=attState[id]||{note:""};
   attState[id].status = attState[id].status===b.dataset.s ? null : b.dataset.s;
-  b.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.s===attState[id].status)); };
-$("aList").oninput=e=>{ if(e.target.tagName!=="INPUT") return; const id=e.target.closest(".person").dataset.id; attState[id]=attState[id]||{}; attState[id].note=e.target.value; };
+  b.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.s===attState[id].status));
+  const row=b.closest(".person"); row.classList.toggle("leave",attState[id].status==="ลา"); row.classList.remove("need");
+  row.querySelector("input").placeholder=notePh(attState[id].status); };
+$("aList").oninput=e=>{ if(e.target.tagName!=="INPUT") return; const id=e.target.closest(".person").dataset.id; attState[id]=attState[id]||{}; attState[id].note=e.target.value; if(!leaveBad(attState[id])) e.target.closest(".person").classList.remove("need"); };
 $("aAddBtn").onclick=()=>{ const id=$("aAdd").value; if(id && !extra.includes(id)){ extra.push(id); renderAtt(); } };
 $("aDate").onchange=loadAtt; $("aShift").onchange=loadAtt;
 $("aSave").onclick=async()=>{
   const by=$("aBy").value; if(!by){ $("aMsg").textContent="เลือกชื่อผู้เช็คชื่อก่อน"; $("aMsg").className="msg bad"; return; }
   const d=$("aDate").value, s=$("aShift").value;
+  const bad=Object.entries(attState).filter(([,v])=>leaveBad(v)).map(([id])=>id);
+  if(bad.length){ document.querySelectorAll("#aList .person").forEach(r=>r.classList.toggle("need",bad.includes(r.dataset.id)));
+    $("aMsg").textContent="❌ คนที่ลาต้องเลือกประเภทลา และใส่เหตุผล: "+bad.map(id=>(PBY[id]||{}).name||id).join(", "); $("aMsg").className="msg bad";
+    const f=document.querySelector("#aList .person.need"); if(f) f.scrollIntoView({block:"center",behavior:"smooth"}); return; }
   const recs=Object.entries(attState).filter(([,v])=>v.status).map(([id,v])=>({att_date:d,shift_start:s,emp_id:id,
-    emp_name:(PBY[id]||{}).name||id,status:v.status,note:v.note||null,checked_by:by,updated_at:new Date().toISOString()}));
+    emp_name:(PBY[id]||{}).name||id,status:v.status,note:v.status==="ลา"?`${v.lt}: ${v.note.trim()}`:(v.note||null),checked_by:by,updated_at:new Date().toISOString()}));
   const miss=scheduled().filter(p=>!(attState[p.id]||{}).status).length;
   if(!recs.length){ $("aMsg").textContent="ยังไม่ได้ติ๊กใครเลย"; $("aMsg").className="msg bad"; return; }
   $("aSave").disabled=true;
@@ -1211,9 +1230,9 @@ $("btnExXlsx").onclick=async()=>{ const btn=$("btnExXlsx");
     // 4) เช็คชื่อ
     const {data:att,error}=await sb.from(ATT).select("*").gte("att_date",a).lte("att_date",b).order("att_date").order("shift_start");
     if(error) throw error;
-    const A4=[["วันที่","เริ่มกะ","รหัส","ชื่อ","สถานะ","หมายเหตุ","ผู้เช็ค"],...(att||[]).map(x=>[x.att_date,x.shift_start,x.emp_id,x.emp_name,x.status,x.note||x.remark||"",x.checked_by||""])];
+    const A4=[["วันที่","เริ่มกะ","รหัส","ชื่อ","สถานะ","สาเหตุการลา / หมายเหตุ","ผู้เช็ค"],...(att||[]).map(x=>[x.att_date,x.shift_start,x.emp_id,x.emp_name,x.status,x.note||x.remark||"",x.checked_by||""])];
     const wb=XLSX.utils.book_new(), add=(aoa,n,w)=>{ const ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=aoa[0].map((h,i)=>({wch:(w&&w[i])||Math.max(10,String(h).length+2)})); XLSX.utils.book_append_sheet(wb,ws,n); };
-    add(A1,"รายรอบ"); add(A2,"รายวัน"); add(A3,"รายเดือน"); add(A4,"เช็คชื่อ",[12,10,10,28,10,20,24]);
+    add(A1,"รายรอบ"); add(A2,"รายวัน"); add(A3,"รายเดือน"); add(A4,"เช็คชื่อ",[12,10,10,28,10,32,24]);
     XLSX.writeFile(wb,`${PLANT_TAG}_${a}_ถึง_${b}.xlsx`);
     exMsg(`✅ ดาวน์โหลดแล้ว: ${list.length} รอบ · ${days.length} วัน · เช็คชื่อ ${(att||[]).length} รายการ`,"ok");
   }catch(e){ exMsg("❌ "+(e.message||e),"bad"); } btn.disabled=false; };
