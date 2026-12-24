@@ -51,6 +51,6 @@ alter table public.power_sale add column if not exists mill_rpm numeric;
 -- 6) F3: STG เปลี่ยนเป็น kW ปัจจุบัน (GE01 P / GE02 P จากจอ Power Management) — 13 ธ.ค. 2026
 alter table public.power_sale add column if not exists stg1_kw numeric;
 alter table public.power_sale add column if not exists stg2_kw numeric;
--- 7) F3: PRDS No.1/2/4 = Flow T/h, No.3 = % เปิดวาล์ว (ไม่มีตัววัด Flow) — 24 ธ.ค. 2026
+-- 7) F3: PRDS No.1/2/4 = Flow t/h, No.3 = % เปิดวาล์ว (ไม่มีตัววัด Flow) — 24 ธ.ค. 2026
 alter table public.power_sale add column if not exists prds1_th numeric, add column if not exists prds2_th numeric,
   add column if not exists prds3_pct numeric, add column if not exists prds4_th numeric;

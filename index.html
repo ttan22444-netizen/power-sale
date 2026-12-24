@@ -208,10 +208,10 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
       </div>
       <div style="font-weight:700;margin:12px 0 4px">💨 PRDS No.1–4 <small style="font-weight:400">(ตัวที่ไม่ได้ใช้ใส่ 0)</small></div>
       <div class="grid">
-        <div><label>PRDS No.1 — Flow (T/h)</label><input id="fPr1" inputmode="decimal" placeholder="T/h"></div>
-        <div><label>PRDS No.2 — Flow (T/h)</label><input id="fPr2" inputmode="decimal" placeholder="T/h"></div>
+        <div><label>PRDS No.1 — Flow (t/h)</label><input id="fPr1" inputmode="decimal" placeholder="t/h"></div>
+        <div><label>PRDS No.2 — Flow (t/h)</label><input id="fPr2" inputmode="decimal" placeholder="t/h"></div>
         <div><label>PRDS No.3 — เปิดวาล์ว (%)</label><input id="fPr3" inputmode="decimal" placeholder="% วาล์ว"></div>
-        <div><label>PRDS No.4 — Flow (T/h)</label><input id="fPr4" inputmode="decimal" placeholder="T/h"></div>
+        <div><label>PRDS No.4 — Flow (t/h)</label><input id="fPr4" inputmode="decimal" placeholder="t/h"></div>
       </div>
       <div id="stgCalc"></div>
     </div>
@@ -244,7 +244,7 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
     </div>
     <div class="kpis" id="dayKpi"></div>
     <div style="overflow-x:auto"><table>
-      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th class="num stgCol">STG1 MW</th><th class="num stgCol">STG2 MW</th><th class="num stgCol">ลูกหีบ rpm</th><th class="num stgCol">PRDS1 T/h</th><th class="num stgCol">PRDS2 T/h</th><th class="num stgCol">PRDS3 %วาล์ว</th><th class="num stgCol">PRDS4 T/h</th><th class="num procCol">Gen1 MW</th><th class="num procCol">Gen2 MW</th><th class="num procCol">ลูกหีบ rpm</th><th class="num procCol">ไอดี °C</th><th class="num procCol">ไอดี kg/cm²</th><th class="num procCol">ไอเสีย kg/cm²</th><th class="num procCol">Gen2 °C</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
+      <thead><tr><th>เวลา</th><th class="num" id="thMeter">kWH- (MWh)</th><th class="num">ขาย (MWh)</th><th class="num">MW</th><th class="num">รับเข้า (MWh)</th><th class="num stgCol">STG1 MW</th><th class="num stgCol">STG2 MW</th><th class="num stgCol">ลูกหีบ rpm</th><th class="num stgCol">PRDS1 t/h</th><th class="num stgCol">PRDS2 t/h</th><th class="num stgCol">PRDS3 %วาล์ว</th><th class="num stgCol">PRDS4 t/h</th><th class="num procCol">Gen1 MW</th><th class="num procCol">Gen2 MW</th><th class="num procCol">ลูกหีบ rpm</th><th class="num procCol">ไอดี °C</th><th class="num procCol">ไอดี kg/cm²</th><th class="num procCol">ไอเสีย kg/cm²</th><th class="num procCol">Gen2 °C</th><th>เหตุผล</th><th>รูป</th><th></th></tr></thead>
       <tbody id="tbody"><tr><td colspan="8">กำลังโหลด…</td></tr></tbody>
     </table></div>
   </div>
@@ -704,8 +704,8 @@ async function takePhoto2(file){
   }catch(err){ aiMsg2("⚠️ AI อ่านไม่ได้ ("+esc(String(err.message||err)).slice(0,80)+") — พิมพ์ GE01 P / GE02 P (kW) ตามรูปได้เลย","bad"); }
   $("btnCam2").disabled=false; evalStg();
 }
-// PRDS (โรง 3): No.1/2/4 = Flow T/h, No.3 ไม่มีตัววัด Flow = % เปิดวาล์ว — บังคับเฉพาะรอบปัจจุบัน
-const PRDS=[{k:"prds1_th",id:"fPr1",nm:"No.1",u:"T/h"},{k:"prds2_th",id:"fPr2",nm:"No.2",u:"T/h"},{k:"prds3_pct",id:"fPr3",nm:"No.3",u:"% วาล์ว"},{k:"prds4_th",id:"fPr4",nm:"No.4",u:"T/h"}];
+// PRDS (โรง 3): No.1/2/4 = Flow t/h, No.3 ไม่มีตัววัด Flow = % เปิดวาล์ว — บังคับเฉพาะรอบปัจจุบัน
+const PRDS=[{k:"prds1_th",id:"fPr1",nm:"No.1",u:"t/h"},{k:"prds2_th",id:"fPr2",nm:"No.2",u:"t/h"},{k:"prds3_pct",id:"fPr3",nm:"No.3",u:"% วาล์ว"},{k:"prds4_th",id:"fPr4",nm:"No.4",u:"t/h"}];
 function evalStg(){
   stg=null; if(!STG) return;
   $("stgBox").style.display = evt ? "none" : "";
@@ -1177,7 +1177,7 @@ async function makeReport(d,t,opt={}){
       txt("❌ "+parts.join(" · "),TX,GY+100,32,BAD,"700","left",AW-52); }
     if(att.length) txt(`มา ${nPres}/${nSched}`,AX+AW-26,GY+48,28,nPres>=nSched?GOOD:BAD,"700","right");
     const PY=GY+AH+16, PH=GH-AH-16, cw4=(AW-20)/4; box(AX,PY,AW,PH,"#fff");
-    txt("💨 PRDS",TX,PY+46,32,MUT,"600"); txt("Flow (T/h) · No.3 = % เปิดวาล์ว",AX+AW-26,PY+44,24,MUT,"600","right");
+    txt("💨 PRDS",TX,PY+46,32,MUT,"600"); txt("Flow (t/h) · No.3 = % เปิดวาล์ว",AX+AW-26,PY+44,24,MUT,"600","right");
     PRDS.forEach((p,i)=>{ const x=AX+10+i*cw4, mid=x+cw4/2, v=r[p.k];
       if(i){ g.fillStyle="#e3e8ee"; g.fillRect(x,PY+68,2,PH-84); }
       txt(p.nm,mid,PY+92,26,MUT,"700","center");
@@ -1241,7 +1241,7 @@ $("btnExXlsx").onclick=async()=>{ const btn=$("btnExXlsx");
     const inR=r=>{ const d=dayOf(r); return d>=a&&d<=b; };
     const list=rows.filter(inR);
     // 1) รายรอบ
-    const H1=["วันที่ (ตัดยอด)","วันที่บันทึก","เวลา","เหตุการณ์","ทีม/กะ",...(METERS?["52G","IDF 160T","Refine 9N","ACB5N"]:["kWH- (ขาย)","kWH+ (รับ)"]),"มิเตอร์สุทธิ kWh","ขาย MWh","ชม.","เฉลี่ย MW","รับเข้า MWh","เหตุผล",...(METERS?["Gen1 MW","Gen2 MW","Gen รวม MW","ลูกหีบ rpm","ไอดี °C","ไอดี kg/cm²","ไอเสีย kg/cm²","Gen2 ขดลวด °C"]:["STG1 MW","STG2 MW","รวม STG MW","ลูกหีบ rpm","PRDS1 T/h","PRDS2 T/h","PRDS3 %วาล์ว","PRDS4 T/h"]),"รูป"];
+    const H1=["วันที่ (ตัดยอด)","วันที่บันทึก","เวลา","เหตุการณ์","ทีม/กะ",...(METERS?["52G","IDF 160T","Refine 9N","ACB5N"]:["kWH- (ขาย)","kWH+ (รับ)"]),"มิเตอร์สุทธิ kWh","ขาย MWh","ชม.","เฉลี่ย MW","รับเข้า MWh","เหตุผล",...(METERS?["Gen1 MW","Gen2 MW","Gen รวม MW","ลูกหีบ rpm","ไอดี °C","ไอดี kg/cm²","ไอเสีย kg/cm²","Gen2 ขดลวด °C"]:["STG1 MW","STG2 MW","รวม STG MW","ลูกหีบ rpm","PRDS1 t/h","PRDS2 t/h","PRDS3 %วาล์ว","PRDS4 t/h"]),"รูป"];
     const A1=[H1, ...list.map(r=>{ const ev=r.manual?"ยอดยกมา":evOf(r)==="stop"?"หยุดขายไฟ":evOf(r)==="start"?"เริ่มขายไฟ":"";
       return [dayOf(r),r.rec_date,r.rec_time,ev,r.manual?"":teamTxt(r.shift||""),
         ...(METERS?["m_52g","m_idf","m_ref","m_acb"].map(k=>r[k]!=null?+r[k]:null):[r2(r.meter_kwh,0),r2(r.kwh_import,0)]),
