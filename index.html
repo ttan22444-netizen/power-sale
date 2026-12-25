@@ -724,7 +724,7 @@ function evalStg(){
   const pmiss=PRDS.filter(p=>!Number.isFinite(decIn(p.id)));
   if(pmiss.length && !editingId && !backfill){ show("กรอก PRDS ให้ครบ: "+pmiss.map(p=>`${p.nm} (${p.u})`).join(", ")+" · ไม่ได้ใช้ใส่ 0","info"); return checkSave(); }
   stg={stg1:s1,stg2:s2,mill};
-  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ${mill===0?"ลูกหีบ: หยุดหีบ (0 rpm)":"ลูกหีบ "+f(mill,0)+" rpm"}`+(pmiss.length<4?"\nPRDS "+PRDS.map(p=>{ const v=decIn(p.id); return `${p.nm} <b>${Number.isFinite(v)?f(v,1):"–"}</b> ${p.u}`; }).join(" · ")+(()=>{ const t=prdsSum(Object.fromEntries(PRDS.map(p=>[p.k,decIn(p.id)]))); return t==null?"":`\nFlow รวม No.1+2+4 = <b>${f(t,1)} t/h</b>`; })():""),"ok");
+  show(`STG1 <b>${f(s1/1000,2)} MW</b> · STG2 <b>${f(s2/1000,2)} MW</b> · รวม ${f((s1+s2)/1000,2)} MW · ${mill===0?"ลูกหีบ: หยุดหีบ (0 rpm)":"ลูกหีบ "+f(mill,0)+" rpm"}`+(pmiss.length<4?"\nPRDS "+PRDS.map(p=>{ const v=decIn(p.id); return `${p.nm} <b>${Number.isFinite(v)?f(v,0):"–"}</b> ${p.u}`; }).join(" · ")+(()=>{ const t=prdsSum(Object.fromEntries(PRDS.map(p=>[p.k,decIn(p.id)]))); return t==null?"":`\nFlow รวม No.1+2+4 = <b>${f(t,0)} t/h</b>`; })():""),"ok");
   checkSave();
 }
 ["fStg1","fStg2","fMill",...PRDS.map(p=>p.id)].forEach(id=>$(id).addEventListener("input",evalStg));
@@ -904,7 +904,7 @@ function renderDay(){
     const ev=evOf(r), evTag=ev==="stop"?'<br><b style="color:#c0392b">⛔ หยุด</b>':ev==="start"?'<br><b style="color:#14864a">▶ เริ่ม</b>':"";
     return `<tr${ev?' style="background:#fff4e5"':''}><td>${r.rec_date!==d?"24:00":esc(r.rec_time)}${evTag}</td><td class="num">${f(r.meter_mwh,3)}</td>
       <td class="num ${cls}">${f(r.mwh,3)}</td><td class="num ${cls}">${f(r.mw,2)}</td>
-      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm==null?"-":+r.mill_rpm===0?"หยุดหีบ":f(+r.mill_rpm,0)}</td>${PRDS.map(p=>`<td class="num">${r[p.k]==null?"-":f(+r[p.k],1)}</td>`).join("")}<td class="num"><b>${prdsSum(r)==null?"-":f(prdsSum(r),1)}</b></td>`}${METERS?procTds(r):""}<td>${esc(r.import_reason||'')}</td>
+      <td class="num ${r.imp>0?'imp':''}">${f(r.imp,3)}</td>${METERS?"":`<td class="num">${f(r.stg1_mw,2)}</td><td class="num">${f(r.stg2_mw,2)}</td><td class="num">${r.mill_rpm==null?"-":+r.mill_rpm===0?"หยุดหีบ":f(+r.mill_rpm,0)}</td>${PRDS.map(p=>`<td class="num">${r[p.k]==null?"-":f(+r[p.k],0)}</td>`).join("")}<td class="num"><b>${prdsSum(r)==null?"-":f(prdsSum(r),0)}</b></td>`}${METERS?procTds(r):""}<td>${esc(r.import_reason||'')}</td>
       <td>${(r.images||[]).map(u=>`<img src="${esc(u)}" data-v="${esc(u)}">`).join("")}</td>
       <td><button data-e="${r.id}" title="แก้ไข">✏️</button> <button data-rp="${r.id}" title="Report">📄</button></td></tr>`; }).join("")
     : `<tr><td colspan="8">ยังไม่มีข้อมูลวันนี้</td></tr>`;
@@ -1179,11 +1179,11 @@ async function makeReport(d,t,opt={}){
       txt("❌ "+parts.join(" · "),TX,GY+100,32,BAD,"700","left",AW-52); }
     if(att.length) txt(`มา ${nPres}/${nSched}`,AX+AW-26,GY+48,28,nPres>=nSched?GOOD:BAD,"700","right");
     const PY=GY+AH+16, PH=GH-AH-16, cw4=(AW-20)/4; box(AX,PY,AW,PH,"#fff");
-    txt("💨 PRDS",TX,PY+46,32,MUT,"600"); const pT=prdsSum(r); txt(`รวม No.1+2+4 = ${pT==null?"–":f(pT,1)} t/h`,AX+AW-26,PY+46,34,pT==null?MUT:"#0b69c7","700","right",AW-220);
+    txt("💨 PRDS",TX,PY+46,32,MUT,"600"); const pT=prdsSum(r); txt(`รวม No.1+2+4 = ${pT==null?"–":f(pT,0)} t/h`,AX+AW-26,PY+46,34,pT==null?MUT:"#0b69c7","700","right",AW-220);
     PRDS.forEach((p,i)=>{ const x=AX+10+i*cw4, mid=x+cw4/2, v=r[p.k];
       if(i){ g.fillStyle="#e3e8ee"; g.fillRect(x,PY+68,2,PH-84); }
       txt(p.nm,mid,PY+92,26,MUT,"700","center");
-      txt(v==null?"–":f(+v,1),mid,PY+146,50,v==null||+v===0?MUT:i===2?"#7c3aed":INK,"700","center",cw4-16);
+      txt(v==null?"–":f(+v,0),mid,PY+146,50,v==null||+v===0?MUT:i===2?"#7c3aed":INK,"700","center",cw4-16);
       txt(p.u,mid,PY+180,24,MUT,"600","center"); });
   } else {
   // พนักงานชั่วคราวของกะนี้: มาครบ / ขาดใคร
@@ -1248,7 +1248,7 @@ $("btnExXlsx").onclick=async()=>{ const btn=$("btnExXlsx");
       return [dayOf(r),r.rec_date,r.rec_time,ev,r.manual?"":teamTxt(r.shift||""),
         ...(METERS?["m_52g","m_idf","m_ref","m_acb"].map(k=>r[k]!=null?+r[k]:null):[r2(r.meter_kwh,0),r2(r.kwh_import,0)]),
         r.manual?null:r2(r.meter_kwh,0), r2(r.mwh), r2(r.hrs,2), r2(r.mw,2), r2(r.imp), r.import_reason||"",
-        ...(METERS?[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,...["mill_rpm","st_in_temp","st_in_press","st_ex_press","gen_temp"].map(k=>r[k]!=null?+r[k]:null)]:[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,r.mill_rpm!=null?+r.mill_rpm:null,...PRDS.map(p=>r[p.k]!=null?+r[p.k]:null),prdsSum(r)]),
+        ...(METERS?[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,...["mill_rpm","st_in_temp","st_in_press","st_ex_press","gen_temp"].map(k=>r[k]!=null?+r[k]:null)]:[r2(r.stg1_mw,2),r2(r.stg2_mw,2),(r.stg1_mw!=null||r.stg2_mw!=null)?r2((r.stg1_mw||0)+(r.stg2_mw||0),2):null,r.mill_rpm!=null?+r.mill_rpm:null,...PRDS.map(p=>r2(r[p.k],0)),r2(prdsSum(r),0)]),
         (r.images||[]).join(" ")]; })];
     // 2) รายวัน
     const byDay=totalsBy(dayOf), days=[]; for(let d=a; d<=b; d=addDays(d,1)) days.push(d);
