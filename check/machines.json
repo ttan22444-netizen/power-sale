@@ -137,5 +137,33 @@
   "trip": "Trip 5,548–5,800 rpm · 1st critical 6,000 rpm · trip solenoid/plunger",
   "governor": "Hyd-Mech TG13 & TG17 (2,400–4,000)",
   "steam": "23.5 kg/cm² · 360°C · exh 1.5 · 3\" 600RF / 8\" 300RF"
+ },
+ {
+  "id": "ct1",
+  "no": 21,
+  "name": "Cooling Tower 01",
+  "type": "CT",
+  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)"
+ },
+ {
+  "id": "ct2",
+  "no": 22,
+  "name": "Cooling Tower 02",
+  "type": "CT",
+  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)"
+ },
+ {
+  "id": "ct3",
+  "no": 23,
+  "name": "Cooling Tower 03",
+  "type": "CT",
+  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)"
+ },
+ {
+  "id": "ct4",
+  "no": 24,
+  "name": "Cooling Tower 04",
+  "type": "CT",
+  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)"
  }
 ]
