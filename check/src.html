@@ -98,7 +98,7 @@ function openM(id){ const m=mById(id), r=rows[id]; cur={m,r:r||null,state:r?r.st
    <h3>สถานะเครื่อง</h3><div class="seg" id="st"><button data-st="run">เดินเครื่อง</button><button data-st="stop">หยุดเครื่อง</button></div>
    <div id="body"><h3>รายการตรวจ</h3><div id="its">${of(ITEMS,m).map(i=>`<div class="it" data-i="${i.k}"><div class="t">${i.t}<small>${i.s}</small></div><div class="seg"><button data-v="ok">ปกติ</button><button class="b" data-v="bad">ผิดปกติ</button></div></div>`).join("")}</div>
    <h3 id="ntL">หมายเหตุ</h3><textarea id="nt" rows="2" aria-labelledby="ntL">${esc(r&&r.note)}</textarea>
-   <div class="row"><button data-act="pic">📷 ถ่ายรูป / แนบรูป</button></div><input type="file" id="fl" accept="image/*" multiple hidden><div class="ph" id="ph"></div>
+   <h3>รูป (ต้องใส่อย่างน้อย 1 รูป)</h3><div class="row"><button data-act="pic">📷 ถ่ายรูป / แนบรูป</button></div><input type="file" id="fl" accept="image/*" multiple hidden><div class="ph" id="ph"></div>
    <h3>ผู้ตรวจ</h3><div><b>${esc(me)}</b>${team(m.owner).includes(me)?"":` <span class="sub2">ตรวจแทน ${esc(tn(m.owner))}</span>`}</div><div class="row"><button class="pri" data-act="save" id="sv" style="flex:1;font-size:20px;padding:16px">บันทึก</button></div></div><div class="msg" id="ms" role="status"></div></div>`;
   $("list").hidden=true; $("form").hidden=false; paintF(); paintPh(); scrollTo(0,0); }
 function paintF(){ document.querySelectorAll("#st button").forEach(b=>b.classList.toggle("on",b.dataset.st===cur.state)); $("body").hidden=!cur.state;
@@ -111,6 +111,7 @@ async function save(){ if(busy) return; const {m}=cur, its=of(ITEMS,m), miss=its
   if(cur.state==="run"&&miss.length){ miss.forEach(i=>document.querySelector(`#its [data-i="${i.k}"]`).classList.add("need")); return say("ยังไม่ได้ติ๊ก: "+miss.map(i=>i.t).join(", "),"bad"); }
   const items={}; its.forEach(i=>{ if(cur.items[i.k]) items[i.k]=cur.items[i.k]; }); const bad=Object.values(items).filter(v=>v==="bad").length, note=$("nt").value.trim();
   if(bad&&!note) return say("มีรายการผิดปกติ ช่วยอธิบายในช่องด้านบนก่อนบันทึก","bad");
+  if(!cur.img.length&&!cur.files.length) return say("ยังไม่ได้ใส่รูป ถ่ายหรือแนบอย่างน้อย 1 รูปก่อนบันทึก","bad");
   const by=me;
   busy=true; $("sv").disabled=true; say("กำลังบันทึก…");
   try{ // กันบันทึกทับของคนอื่นที่เพิ่งส่งมา
