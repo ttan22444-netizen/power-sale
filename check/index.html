@@ -25,7 +25,7 @@ h2{font-size:20px;margin:0 0 4px}h3{font-size:18px;margin:18px 0 6px}
 .seg button.on{background:var(--pri);border-color:var(--pri);color:#fff}.seg button.on.b{background:var(--bad);border-color:var(--bad)}
 .it{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.it .t{flex:1 1 125px}.it .t small{display:block;color:var(--mut);font-size:14px}.it .seg{flex:0 0 196px}.it .seg button{padding:12px 2px;font-size:16px}
 .it.need{background:var(--badbg);border-radius:8px;padding:10px 8px}
-.vals{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.vals input,.vals select{font-size:21px;font-weight:700;height:52px;padding:0 10px}.gh{font-size:17px;font-weight:700;margin:16px 2px 8px}
+.gh{font-size:17px;font-weight:700;margin:16px 2px 8px}
 .msg{margin-top:10px;font-weight:600;white-space:pre-line}.msg.bad{color:var(--bad)}.msg.ok{color:#0f5c33}
 .ph{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.ph img{height:96px;border-radius:8px;display:block}.ph div{position:relative}.ph button{position:absolute;top:3px;right:3px;padding:2px 9px;background:rgba(0,0,0,.65);color:#fff}
 details{margin-top:8px;color:var(--mut)}details div{font-size:15px;white-space:pre-line}summary{cursor:pointer;padding:6px 0}
@@ -72,13 +72,6 @@ const ITEMS=[
  {k:"w_sp",t:"การกระจายน้ำ",s:"หัวฉีดไม่ตัน น้ำลงทั่ว",ty:"CT"},
  {k:"w_cl",t:"ความสะอาด",s:"ตะไคร่ ตะกอน ตะแกรงกรอง",ty:"CT"},
  {k:"w_g",t:"เกจน้ำ",s:"อ่านค่าได้ ไม่แตก ไม่ค้าง",ty:"CT"}];
-const VALS=[
- {k:"rpm",t:"รอบ (rpm)"},{k:"oil_p",t:"แรงดันน้ำมัน (kg/cm²)"},{k:"oil_t",t:"อุณหภูมิน้ำมัน (°C)"},
- {k:"brg1",t:"แบริ่งเทอร์ไบน์ หน้า (°C)"},{k:"brg2",t:"แบริ่งเทอร์ไบน์ หลัง (°C)"},
- {k:"brg3",t:"แบริ่งเจน (°C)",ty:"MS"},{k:"brg4",t:"แบริ่งเกียร์ (°C)",ty:"SS"},{k:"brg5",t:"แบริ่งปั๊ม (°C)",ty:"PU"},
- {k:"st_in",t:"แรงดันไอดี (kg/cm²)"},{k:"st_ex",t:"แรงดันไอเสีย (kg/cm²)"},{k:"bfw",t:"แรงดันน้ำออก (kg/cm²)",ty:"PU"},
- {k:"w_in",t:"น้ำเข้า – ร้อน (°C)",ty:"CT"},{k:"w_out",t:"น้ำออก – เย็น (°C)",ty:"CT"},
- {k:"w_p",t:"แรงดันปั๊มน้ำ (kg/cm²)",ty:"CT"},{k:"w_on",t:"ปั๊มที่เดินอยู่",ty:"CT",o:["ตัวที่ 1","ตัวที่ 2","เดินทั้งคู่"]}];
 const of=(L,m)=>L.filter(x=>x.ty?x.ty===m.type:m.type!=="CT"), mById=id=>MACH.find(m=>m.id===id);
 let day=bkk(), rows={}, cur=null, busy=false, me="", all=false, pend="";
 const sn=n=>String(n||"").replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/,"").split(" ")[0];
@@ -104,12 +97,11 @@ function openM(id){ const m=mById(id), r=rows[id]; cur={m,r:r||null,state:r?r.st
    ${spec.length?`<details><summary>ดูสเปคจากทะเบียน</summary><div>${spec.map(x=>`<b>${x[0]}:</b> ${esc(m[x[1]])}`).join("\n")}</div></details>`:""}
    <h3>สถานะเครื่อง</h3><div class="seg" id="st"><button data-st="run">เดินเครื่อง</button><button data-st="stop">หยุดเครื่อง</button></div>
    <div id="body"><h3>รายการตรวจ</h3><div id="its">${of(ITEMS,m).map(i=>`<div class="it" data-i="${i.k}"><div class="t">${i.t}<small>${i.s}</small></div><div class="seg"><button data-v="ok">ปกติ</button><button class="b" data-v="bad">ผิดปกติ</button></div></div>`).join("")}</div>
-   <div id="vbox"><h3>ค่าหลัก</h3><div style="color:var(--mut);font-size:15px;margin-bottom:8px">เครื่องไหนไม่มีเกจ เว้นว่างได้</div><div class="vals">${of(VALS,m).map(v=>`<div><label for="v_${v.k}">${v.t}</label>${v.o?`<select id="v_${v.k}"><option value=""></option>${v.o.map(x=>`<option${(r&&r.vals||{})[v.k]===x?" selected":""}>${x}</option>`).join("")}</select>`:`<input id="v_${v.k}" inputmode="decimal" value="${esc((r&&r.vals||{})[v.k])}">`}</div>`).join("")}</div></div>
    <h3 id="ntL">หมายเหตุ</h3><textarea id="nt" rows="2" aria-labelledby="ntL">${esc(r&&r.note)}</textarea>
    <div class="row"><button data-act="pic">📷 ถ่ายรูป / แนบรูป</button></div><input type="file" id="fl" accept="image/*" multiple hidden><div class="ph" id="ph"></div>
    <h3>ผู้ตรวจ</h3><div><b>${esc(me)}</b>${team(m.owner).includes(me)?"":` <span class="sub2">ตรวจแทน ${esc(tn(m.owner))}</span>`}</div><div class="row"><button class="pri" data-act="save" id="sv" style="flex:1;font-size:20px;padding:16px">บันทึก</button></div></div><div class="msg" id="ms" role="status"></div></div>`;
   $("list").hidden=true; $("form").hidden=false; paintF(); paintPh(); scrollTo(0,0); }
-function paintF(){ document.querySelectorAll("#st button").forEach(b=>b.classList.toggle("on",b.dataset.st===cur.state)); $("body").hidden=!cur.state; $("vbox").hidden=cur.state==="stop";
+function paintF(){ document.querySelectorAll("#st button").forEach(b=>b.classList.toggle("on",b.dataset.st===cur.state)); $("body").hidden=!cur.state;
   document.querySelectorAll("#its .it").forEach(e=>{ const v=cur.items[e.dataset.i]; e.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(v) e.classList.remove("need"); });
   $("ntL").textContent=Object.values(cur.items).includes("bad")?"อธิบายสิ่งที่ผิดปกติ (ต้องใส่)":"หมายเหตุ"; }
 function paintPh(){ $("ph").innerHTML=cur.img.map((u,i)=>`<div><img src="${esc(u)}" alt="รูปที่ ${i+1}"></div>`).join("")+cur.files.map((f,i)=>`<div><img src="${f.u}" alt="รูปใหม่"><button data-rm="${i}" aria-label="เอารูปออก">✕</button></div>`).join(""); }
@@ -119,7 +111,6 @@ async function save(){ if(busy) return; const {m}=cur, its=of(ITEMS,m), miss=its
   if(cur.state==="run"&&miss.length){ miss.forEach(i=>document.querySelector(`#its [data-i="${i.k}"]`).classList.add("need")); return say("ยังไม่ได้ติ๊ก: "+miss.map(i=>i.t).join(", "),"bad"); }
   const items={}; its.forEach(i=>{ if(cur.items[i.k]) items[i.k]=cur.items[i.k]; }); const bad=Object.values(items).filter(v=>v==="bad").length, note=$("nt").value.trim();
   if(bad&&!note) return say("มีรายการผิดปกติ ช่วยอธิบายในช่องด้านบนก่อนบันทึก","bad");
-  const vals={}; if(cur.state==="run") for(const v of of(VALS,m)){ const x=$("v_"+v.k).value.trim().replace(/,/g,""); if(!x) continue; if(v.o){ vals[v.k]=x; continue; } if(!Number.isFinite(+x)) return say(`${v.t} ต้องเป็นตัวเลข`,"bad"); vals[v.k]=+x; }
   const by=me;
   busy=true; $("sv").disabled=true; say("กำลังบันทึก…");
   try{ // กันบันทึกทับของคนอื่นที่เพิ่งส่งมา
@@ -127,7 +118,7 @@ async function save(){ if(busy) return; const {m}=cur, its=of(ITEMS,m), miss=its
     const live=(now||[])[0]; if((live?live.updated_at:"")!==(cur.r?cur.r.updated_at:"")){ rows[m.id]=live; cur.r=live||null; busy=false; $("sv").disabled=false; return say(live?`${live.checked_by} เพิ่งบันทึกเครื่องนี้ไว้ ถ้าจะใช้ของคุณแทน กดบันทึกอีกครั้ง`:"ข้อมูลเปลี่ยน กดบันทึกอีกครั้ง","bad"); }
     const img=[...cur.img];
     while(cur.files.length){ const p=`check/${day}/${m.id}_${Date.now()}_${Math.random().toString(36).slice(2,6)}.jpg`; const {error}=await sb.storage.from(BUCKET).upload(p,cur.files[0].b,{contentType:"image/jpeg"}); if(error) throw error; img.push(sb.storage.from(BUCKET).getPublicUrl(p).data.publicUrl); cur.img=[...img]; cur.files.shift(); }
-    const row={check_date:day,machine_id:m.id,machine_name:m.name,state:cur.state,items,vals,bad_count:bad,note:note||null,images:img,checked_by:by,owner:(cur.r&&cur.r.owner)||m.owner,updated_at:new Date().toISOString()};
+    const row={check_date:day,machine_id:m.id,machine_name:m.name,state:cur.state,items,vals:(cur.r&&cur.r.vals)||{},bad_count:bad,note:note||null,images:img,checked_by:by,owner:(cur.r&&cur.r.owner)||m.owner,updated_at:new Date().toISOString()};
     const q=cur.r?sb.from(T).update(row).eq("check_date",day).eq("machine_id",m.id):sb.from(T).insert(row);
     const {error}=await q; if(error) throw error;
     busy=false; cur=null; $("form").hidden=true; $("list").hidden=false; await loadDay(); const el=document.querySelector(`[data-open="${m.id}"]`); if(el) el.scrollIntoView({block:"center"});
@@ -145,7 +136,7 @@ async function loadHis(){ const a=addD(hEnd,-13); $("his").innerHTML='<div class
 async function xls(b){ b.disabled=true; $("xm").textContent="กำลังทำไฟล์…";
   try{ if(!window.XLSX) await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.onload=ok; s.onerror=()=>no(new Error("โหลดตัวทำ Excel ไม่ได้")); document.head.appendChild(s); });
     const w={ok:"ปกติ",bad:"ผิดปกติ"}, L=[...hRows].filter(r=>mById(r.machine_id)).sort((a,c)=>a.check_date.localeCompare(c.check_date)||MACH.indexOf(mById(a.machine_id))-MACH.indexOf(mById(c.machine_id)));
-    const A=[["วันที่","เครื่อง","สถานะ",...ITEMS.map(i=>i.t),...VALS.map(v=>v.t),"หมายเหตุ","ผู้รับผิดชอบ","ผู้ตรวจ","ตรวจแทน","รูป"],...L.map(r=>[r.check_date,mById(r.machine_id).name,r.state==="stop"?"หยุดเครื่อง":"เดินเครื่อง",...ITEMS.map(i=>w[(r.items||{})[i.k]]||""),...VALS.map(v=>(r.vals||{})[v.k]??null),r.note||"",r.owner?team(r.owner).join(" + "):"",r.checked_by,sub2(r)?"ใช่":"",(r.images||[]).join(" ")])];
+    const A=[["วันที่","เครื่อง","สถานะ",...ITEMS.map(i=>i.t),"หมายเหตุ","ผู้รับผิดชอบ","ผู้ตรวจ","ตรวจแทน","รูป"],...L.map(r=>[r.check_date,mById(r.machine_id).name,r.state==="stop"?"หยุดเครื่อง":"เดินเครื่อง",...ITEMS.map(i=>w[(r.items||{})[i.k]]||""),r.note||"",r.owner?team(r.owner).join(" + "):"",r.checked_by,sub2(r)?"ใช่":"",(r.images||[]).join(" ")])];
     const ws=XLSX.utils.aoa_to_sheet(A), wb=XLSX.utils.book_new(); ws["!cols"]=A[0].map(h=>({wch:Math.max(11,h.length+1)})); XLSX.utils.book_append_sheet(wb,ws,"ตรวจประจำวัน"); XLSX.writeFile(wb,`ตรวจเครื่องจักร_โรง2_${addD(hEnd,-13)}_ถึง_${hEnd}.xlsx`); $("xm").textContent=`โหลดแล้ว ${L.length} รายการ`;
   }catch(e){ $("xm").textContent=e.message||String(e); } b.disabled=false; }
 function tab(t){ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("chk").hidden=t!=="chk"; $("his").hidden=t!=="his"; if(t==="his") loadHis(); if(t==="chk"&&!cur&&!$("list").querySelector(".msg.bad:not(:empty)")) paintList(); }
