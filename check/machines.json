@@ -10,7 +10,8 @@
   "trip": "Trip 5,500 rpm · 1st critical 6,170 rpm",
   "governor": "UG-8 (94–106%)",
   "steam": "21 kg/cm² · 350°C",
-  "lube": "ปั๊มน้ำมัน SCF-400-112 · Perfacto T68"
+  "lube": "ปั๊มน้ำมัน SCF-400-112 · Perfacto T68",
+  "owner": "นายพิทักษ์ ธรรมมาจิตร"
  },
  {
   "id": "m2",
@@ -21,7 +22,8 @@
   "model": "Horizontal impulse 5-stage JQV-5-5000",
   "power": "5,000 hp · 5,000 rpm",
   "governor": "UG-8",
-  "lube": "ปั๊มน้ำมัน SCF-400-112 · Perfacto T68"
+  "lube": "ปั๊มน้ำมัน SCF-400-112 · Perfacto T68",
+  "owner": "นายพิทักษ์ ธรรมมาจิตร"
  },
  {
   "id": "m3",
@@ -33,7 +35,8 @@
   "power": "1,500 hp · 4,500 rpm · CCW",
   "governor": "PGD 2,905–4,950",
   "lube": "SCF-250S · Esso 68 (เกียร์ 1) · Omera 320 (เกียร์ 2)",
-  "gear": "เกียร์ 1: 30MDC1360 (1996) brg #23234B/#23048B, seal ISR24027015\nเกียร์ 2: 5MSC1300 brg #23248B/#23280B"
+  "gear": "เกียร์ 1: 30MDC1360 (1996) brg #23234B/#23048B, seal ISR24027015\nเกียร์ 2: 5MSC1300 brg #23248B/#23280B",
+  "owner": "นายจุรัตน์ รัตนสีออ"
  },
  {
   "id": "m4",
@@ -46,7 +49,8 @@
   "trip": "Trip 5,773 rpm",
   "governor": "PGD 925–4,950",
   "lube": "F-125S · Alpha ZN100 180 L (เกียร์ 1) · ZN460 (เกียร์ 2)",
-  "gear": "เกียร์ 1: 30MDC960 (1982) brg #23224B/#23036B/#23064B, seal ISR18021015\nเกียร์ 2: 5MSC1000 brg #23236B/#23248B"
+  "gear": "เกียร์ 1: 30MDC960 (1982) brg #23224B/#23036B/#23064B, seal ISR18021015\nเกียร์ 2: 5MSC1000 brg #23236B/#23248B",
+  "owner": "นายจุรัตน์ รัตนสีออ"
  },
  {
   "id": "m5",
@@ -59,7 +63,8 @@
   "trip": "Trip 5,773 rpm",
   "governor": "PGD 528–924",
   "lube": "SCF-250S · Alpha ZN100",
-  "gear": "SEISA 5.4HSC420C / TRH162"
+  "gear": "SEISA 5.4HSC420C / TRH162",
+  "owner": "นายจุรัตน์ รัตนสีออ"
  },
  {
   "id": "m6",
@@ -70,7 +75,8 @@
   "model": "Single stage DYRPG-560",
   "power": "750 hp · 4,500 rpm",
   "governor": "PGD",
-  "gear": "30MDC960 (1982)"
+  "gear": "30MDC960 (1982)",
+  "owner": "นายจุรัตน์ รัตนสีออ"
  },
  {
   "id": "m7",
@@ -82,7 +88,8 @@
   "power": "1,500 hp",
   "governor": "PGD 360–792",
   "lube": "SCF-250S · ZN100 180 L (เกียร์ 1) · ZN460 (เกียร์ 2)",
-  "gear": "เกียร์ 1: 30MDC1360 (1997) brg #23234B/#23080B, seal ISR24027015/ISR40046025\nเกียร์ 2: 5MSC1300 (1997) brg #23236B/#23048B"
+  "gear": "เกียร์ 1: 30MDC1360 (1997) brg #23234B/#23080B, seal ISR24027015/ISR40046025\nเกียร์ 2: 5MSC1300 (1997) brg #23236B/#23048B",
+  "owner": "นายจุรัตน์ รัตนสีออ"
  },
  {
   "id": "m8",
@@ -92,7 +99,8 @@
   "maker": "Ebara · 2003",
   "model": "Single stage",
   "governor": "PGD",
-  "lube": "ปั๊มน้ำมันเกียร์ SCF-250S · Perfacto T68"
+  "lube": "ปั๊มน้ำมันเกียร์ SCF-250S · Perfacto T68",
+  "owner": "นายจรัญ จันทา"
  },
  {
   "id": "m9",
@@ -106,7 +114,8 @@
   "governor": "UG-8DM (60–105%)",
   "steam": "13 kg/cm² · 350°C · inlet 150 mm / outlet 300 mm",
   "lube": "Alpha ZN100",
-  "gear": "TAIKO HD-0238 1/6.73"
+  "gear": "TAIKO HD-0238 1/6.73",
+  "owner": "นายจรัญ จันทา"
  },
  {
   "id": "m10",
@@ -115,7 +124,8 @@
   "type": "PU",
   "maker": "SNM (Shin Nippon)",
   "model": "AYRT 140 · Single stage ขับปั๊มตรง (BFWP)",
-  "power": "CW"
+  "power": "CW",
+  "owner": "นายจรัญ จันทา"
  },
  {
   "id": "m11",
@@ -124,7 +134,8 @@
   "type": "PU",
   "maker": "SNM (Shin Nippon)",
   "model": "AYRT 140 · Single stage ขับปั๊มตรง (BFWP)",
-  "power": "CW"
+  "power": "CW",
+  "owner": "นายจรัญ จันทา"
  },
  {
   "id": "m12",
@@ -136,34 +147,39 @@
   "power": "290 kW · 5,044 rpm",
   "trip": "Trip 5,548–5,800 rpm · 1st critical 6,000 rpm · trip solenoid/plunger",
   "governor": "Hyd-Mech TG13 & TG17 (2,400–4,000)",
-  "steam": "23.5 kg/cm² · 360°C · exh 1.5 · 3\" 600RF / 8\" 300RF"
+  "steam": "23.5 kg/cm² · 360°C · exh 1.5 · 3\" 600RF / 8\" 300RF",
+  "owner": "นายจรัญ จันทา"
  },
  {
   "id": "ct1",
   "no": 21,
   "name": "Cooling Tower 01",
   "type": "CT",
-  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)"
+  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)",
+  "owner": "นายพิทักษ์ ธรรมมาจิตร"
  },
  {
   "id": "ct2",
   "no": 22,
   "name": "Cooling Tower 02",
   "type": "CT",
-  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)"
+  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)",
+  "owner": "นายพิทักษ์ ธรรมมาจิตร"
  },
  {
   "id": "ct3",
   "no": 23,
   "name": "Cooling Tower 03",
   "type": "CT",
-  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)"
+  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)",
+  "owner": "นายพิทักษ์ ธรรมมาจิตร"
  },
  {
   "id": "ct4",
   "no": 24,
   "name": "Cooling Tower 04",
   "type": "CT",
-  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)"
+  "sub": "พัดลม 4 ตัว · ปั๊ม 2 ตัว (เดิน 1 สแปร์ 1)",
+  "owner": "นายพิทักษ์ ธรรมมาจิตร"
  }
 ]
