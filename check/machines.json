@@ -141,6 +141,8 @@
   "id": "m12",
   "no": 12,
   "name": "Pump Boiler 160 Ton",
+  "doc": "https://claude.ai/artifact/6Fbgp6vGpXohmG1xwQTH5K",
+  "docs": "วาล์วทริป (FIG-5) · L-Gland ซีลก้านวาล์ว (FIG-6)",
   "type": "PU",
   "maker": "Triveni · 2004",
   "model": "Single stage 24ZS2 (BFWP 160T)",

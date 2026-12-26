@@ -34,11 +34,13 @@ details{margin-top:8px;color:var(--mut)}details div{font-size:15px;white-space:p
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chips button{border:2px solid #c5cec8;background:#fff;padding:8px 14px}.chips button.on{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}
 .who{display:flex;width:100%;text-align:left;align-items:center;gap:12px;background:#fff;border:2px solid #c5cec8;margin-top:10px;padding:16px}.who b{flex:1;font-size:19px}.meb{display:flex;align-items:center;gap:10px;margin-bottom:12px}.meb b{flex:1;font-size:18px}
 .sub2{color:#96500a}
+.lb{border-radius:12px;color:inherit;text-decoration:none}.lb.no{background:none}
 </style></head><body>
-<header><h1>🔎 ตรวจเครื่องจักรประจำวัน โรง 2</h1><nav><button data-tab="chk" class="on">ตรวจ</button><button data-tab="his">ประวัติ</button></nav></header>
+<header><h1>🔎 ตรวจเครื่องจักรประจำวัน โรง 2</h1><nav><button data-tab="chk" class="on">ตรวจ</button><button data-tab="his">ประวัติ</button><button data-tab="lib">ห้องสมุด</button></nav></header>
 <main>
 <section id="chk"><div id="list"></div><div id="form" hidden></div></section>
 <section id="his" hidden></section>
+<section id="lib" hidden></section>
 </main>
 <script>
 const MACH=/*M*/[], PEOPLE=/*P*/[], TEAMS=/*H*/[], URL0="__URL__";
@@ -140,7 +142,10 @@ async function xls(b){ b.disabled=true; $("xm").textContent="กำลังท�
     const A=[["วันที่","เครื่อง","สถานะ",...ITEMS.map(i=>i.t),"หมายเหตุ","ผู้รับผิดชอบ","ผู้ตรวจ","ตรวจแทน","รูป"],...L.map(r=>[r.check_date,mById(r.machine_id).name,r.state==="stop"?"หยุดเครื่อง":"เดินเครื่อง",...ITEMS.map(i=>w[(r.items||{})[i.k]]||""),r.note||"",r.owner?team(r.owner).join(" + "):"",r.checked_by,sub2(r)?"ใช่":"",(r.images||[]).join(" ")])];
     const ws=XLSX.utils.aoa_to_sheet(A), wb=XLSX.utils.book_new(); ws["!cols"]=A[0].map(h=>({wch:Math.max(11,h.length+1)})); XLSX.utils.book_append_sheet(wb,ws,"ตรวจประจำวัน"); XLSX.writeFile(wb,`ตรวจเครื่องจักร_โรง2_${addD(hEnd,-13)}_ถึง_${hEnd}.xlsx`); $("xm").textContent=`โหลดแล้ว ${L.length} รายการ`;
   }catch(e){ $("xm").textContent=e.message||String(e); } b.disabled=false; }
-function tab(t){ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("chk").hidden=t!=="chk"; $("his").hidden=t!=="his"; if(t==="his") loadHis(); if(t==="chk"&&!cur&&!$("list").querySelector(".msg.bad:not(:empty)")) paintList(); }
+// ---------- ห้องสมุด: เครื่องที่มี doc (ลิงก์คู่มือ) ใน machines.json จะกดเปิดได้ ----------
+function paintLib(){ const L=[...MACH].sort((a,b)=>!!b.doc-!!a.doc);
+  $("lib").innerHTML=`<div class="card"><h2>ห้องสมุด</h2><div style="color:var(--mut)">คู่มือเครื่องจักร มีแล้ว ${L.filter(m=>m.doc).length} จาก ${L.length} เครื่อง</div></div>`+L.map(m=>m.doc?`<a class="m lb" href="${esc(m.doc)}" target="_blank" rel="noopener"><span class="n"><b>${esc(m.name)}</b><small>${esc(m.docs||"")}</small></span><span class="tag ok">📖 เปิดอ่าน</span></a>`:`<div class="m lb no"><span class="n"><b>${esc(m.name)}</b><small>${esc([m.maker,m.model].filter(Boolean).join(" · "))}</small></span><span class="tag">ยังไม่มีข้อมูล</span></div>`).join(""); }
+function tab(t){ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("chk").hidden=t!=="chk"; $("his").hidden=t!=="his"; $("lib").hidden=t!=="lib"; if(t==="lib") paintLib(); if(t==="his") loadHis(); if(t==="chk"&&!cur&&!$("list").querySelector(".msg.bad:not(:empty)")) paintList(); }
 document.addEventListener("click",async e=>{ const b=e.target.closest("button"); if(!b) return; const d=b.dataset;
   if(d.tab){ tab(d.tab); return; } if(d.open){ openM(d.open); return; }
   if(d.go){ const [x,id]=d.go.split("|"); if(x>bkk()) return; day=x; cur=null; $("form").hidden=true; $("list").hidden=false; tab("chk"); await loadDay(); if(me){ if(!$("list").querySelector(".msg.bad")) openM(id); } else pend=id; return; }
