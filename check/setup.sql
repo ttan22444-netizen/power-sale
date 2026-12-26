@@ -11,3 +11,10 @@ alter table public.machine_check enable row level security;
 create policy "mc_read" on public.machine_check for select to anon using (true);
 create policy "mc_insert" on public.machine_check for insert to anon with check (true);
 create policy "mc_update" on public.machine_check for update to anon using (true) with check (true);
+-- (26 ธ.ค. 2026) แบ่งผู้รับผิดชอบเครื่อง — owner ใน machine_check = ผู้รับผิดชอบ ณ วันที่บันทึก
+create table if not exists public.machine_owner (machine_id text primary key, owner text not null, updated_at timestamptz not null default now());
+alter table public.machine_owner enable row level security;
+create policy "mo_read" on public.machine_owner for select to anon using (true);
+create policy "mo_insert" on public.machine_owner for insert to anon with check (true);
+create policy "mo_update" on public.machine_owner for update to anon using (true) with check (true);
+alter table public.machine_check add column if not exists owner text;
