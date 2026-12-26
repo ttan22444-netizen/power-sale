@@ -1,0 +1,13 @@
+-- เว็บตรวจเครื่องจักรประจำวัน โรง 2 (26 ธ.ค. 2026) — 1 เครื่อง 1 แถวต่อวัน
+create table if not exists public.machine_check (
+  id bigint generated always as identity primary key,
+  check_date date not null, machine_id text not null, machine_name text,
+  state text not null, items jsonb not null default '{}'::jsonb, vals jsonb not null default '{}'::jsonb,
+  bad_count int not null default 0, note text, images jsonb not null default '[]'::jsonb, checked_by text not null,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  unique (check_date, machine_id));
+-- ใครมีลิงก์ อ่าน/เพิ่ม/แก้ไขได้ — ลบไม่ได้ · รูปใช้ bucket power-sale โฟลเดอร์ check/
+alter table public.machine_check enable row level security;
+create policy "mc_read" on public.machine_check for select to anon using (true);
+create policy "mc_insert" on public.machine_check for insert to anon with check (true);
+create policy "mc_update" on public.machine_check for update to anon using (true) with check (true);

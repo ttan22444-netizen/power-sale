@@ -1,0 +1,141 @@
+[
+ {
+  "id": "m1",
+  "no": 1,
+  "name": "TG 01N",
+  "type": "MS",
+  "maker": "Ebara · 1984",
+  "model": "Horizontal impulse 5-stage QV-5",
+  "power": "5,000 hp · 5,000 rpm",
+  "trip": "Trip 5,500 rpm · 1st critical 6,170 rpm",
+  "governor": "UG-8 (94–106%)",
+  "steam": "21 kg/cm² · 350°C",
+  "lube": "ปั๊มน้ำมัน SCF-400-112 · Perfacto T68"
+ },
+ {
+  "id": "m2",
+  "no": 2,
+  "name": "TG 02N",
+  "type": "MS",
+  "maker": "Ebara · 1985",
+  "model": "Horizontal impulse 5-stage JQV-5-5000",
+  "power": "5,000 hp · 5,000 rpm",
+  "governor": "UG-8",
+  "lube": "ปั๊มน้ำมัน SCF-400-112 · Perfacto T68"
+ },
+ {
+  "id": "m3",
+  "no": 3,
+  "name": "Mill 01",
+  "type": "SS",
+  "maker": "Ebara",
+  "model": "Single stage DYRPG-1120",
+  "power": "1,500 hp · 4,500 rpm · CCW",
+  "governor": "PGD 2,905–4,950",
+  "lube": "SCF-250S · Esso 68 (เกียร์ 1) · Omera 320 (เกียร์ 2)",
+  "gear": "เกียร์ 1: 30MDC1360 (1996) brg #23234B/#23048B, seal ISR24027015\nเกียร์ 2: 5MSC1300 brg #23248B/#23280B"
+ },
+ {
+  "id": "m4",
+  "no": 4,
+  "name": "Mill 02",
+  "type": "SS",
+  "maker": "Ebara · 1982",
+  "model": "Single stage DYRPG-560",
+  "power": "750 hp · 4,500 rpm · CCW",
+  "trip": "Trip 5,773 rpm",
+  "governor": "PGD 925–4,950",
+  "lube": "F-125S · Alpha ZN100 180 L (เกียร์ 1) · ZN460 (เกียร์ 2)",
+  "gear": "เกียร์ 1: 30MDC960 (1982) brg #23224B/#23036B/#23064B, seal ISR18021015\nเกียร์ 2: 5MSC1000 brg #23236B/#23248B"
+ },
+ {
+  "id": "m5",
+  "no": 5,
+  "name": "Mill 03",
+  "type": "SS",
+  "maker": "Ebara · 1982",
+  "model": "Single stage DYRPG-1120",
+  "power": "1,500 hp · 5,500 rpm · CW",
+  "trip": "Trip 5,773 rpm",
+  "governor": "PGD 528–924",
+  "lube": "SCF-250S · Alpha ZN100",
+  "gear": "SEISA 5.4HSC420C / TRH162"
+ },
+ {
+  "id": "m6",
+  "no": 6,
+  "name": "Mill 04",
+  "type": "SS",
+  "maker": "Ebara · 1982",
+  "model": "Single stage DYRPG-560",
+  "power": "750 hp · 4,500 rpm",
+  "governor": "PGD",
+  "gear": "30MDC960 (1982)"
+ },
+ {
+  "id": "m7",
+  "no": 7,
+  "name": "Mill 05",
+  "type": "SS",
+  "maker": "Ebara",
+  "model": "Single stage DYRPG-1120",
+  "power": "1,500 hp",
+  "governor": "PGD 360–792",
+  "lube": "SCF-250S · ZN100 180 L (เกียร์ 1) · ZN460 (เกียร์ 2)",
+  "gear": "เกียร์ 1: 30MDC1360 (1997) brg #23234B/#23080B, seal ISR24027015/ISR40046025\nเกียร์ 2: 5MSC1300 (1997) brg #23236B/#23048B"
+ },
+ {
+  "id": "m8",
+  "no": 8,
+  "name": "Shredder",
+  "type": "SS",
+  "maker": "Ebara · 2003",
+  "model": "Single stage",
+  "governor": "PGD",
+  "lube": "ปั๊มน้ำมันเกียร์ SCF-250S · Perfacto T68"
+ },
+ {
+  "id": "m9",
+  "no": 9,
+  "name": "Knife 02",
+  "type": "SS",
+  "maker": "Shinko · 1991",
+  "model": "DDG 81-50 (Cutter No.2)",
+  "power": "750 hp · 4,038 rpm · CCW",
+  "trip": "Trip 115% · low oil trip 0.5 / alarm 0.7 · sentinel 2.0 kg/cm²",
+  "governor": "UG-8DM (60–105%)",
+  "steam": "13 kg/cm² · 350°C · inlet 150 mm / outlet 300 mm",
+  "lube": "Alpha ZN100",
+  "gear": "TAIKO HD-0238 1/6.73"
+ },
+ {
+  "id": "m10",
+  "no": 10,
+  "name": "Pump Boiler 80 Ton",
+  "type": "PU",
+  "maker": "SNM (Shin Nippon)",
+  "model": "AYRT 140 · Single stage ขับปั๊มตรง (BFWP)",
+  "power": "CW"
+ },
+ {
+  "id": "m11",
+  "no": 11,
+  "name": "Pump Boiler 57 Ton",
+  "type": "PU",
+  "maker": "SNM (Shin Nippon)",
+  "model": "AYRT 140 · Single stage ขับปั๊มตรง (BFWP)",
+  "power": "CW"
+ },
+ {
+  "id": "m12",
+  "no": 12,
+  "name": "Pump Boiler 160 Ton",
+  "type": "PU",
+  "maker": "Triveni · 2004",
+  "model": "Single stage 24ZS2 (BFWP 160T)",
+  "power": "290 kW · 5,044 rpm",
+  "trip": "Trip 5,548–5,800 rpm · 1st critical 6,000 rpm · trip solenoid/plunger",
+  "governor": "Hyd-Mech TG13 & TG17 (2,400–4,000)",
+  "steam": "23.5 kg/cm² · 360°C · exh 1.5 · 3\" 600RF / 8\" 300RF"
+ }
+]
