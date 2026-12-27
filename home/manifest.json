@@ -1,0 +1,1 @@
+{"name": "รวมเว็บ TG", "short_name": "รวมเว็บ TG", "start_url": "./", "scope": "../", "display": "browser", "background_color": "#eef3f0", "theme_color": "#0f3d26", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]}
