@@ -7,7 +7,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.45}
 header{background:#0f3d26;color:#fff;padding:12px 16px 0}header h1{margin:0;font-size:20px}
-nav{display:flex;gap:4px;margin-top:10px}nav button{background:none;color:#cdeed8;border-radius:8px 8px 0 0;padding:10px 16px}nav button.on{background:var(--bg);color:var(--ink);font-weight:700}
+nav{display:flex;gap:4px;margin-top:10px}nav button{background:none;color:#cdeed8;border-radius:8px 8px 0 0;padding:10px 13px;white-space:nowrap}nav button.on{background:var(--bg);color:var(--ink);font-weight:700}
 main{max-width:760px;margin:0 auto;padding:12px 12px 60px}
 button{font:inherit;border:0;border-radius:10px;padding:11px 16px;background:#e3e9e5;color:var(--ink);cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #86c99b;outline-offset:1px}
@@ -36,9 +36,10 @@ details{margin-top:8px;color:var(--mut)}details div{font-size:15px;white-space:p
 .sub2{color:#96500a}
 .lb{border-radius:12px;color:inherit;text-decoration:none}.lb.no{background:none}
 </style></head><body>
-<header><h1>🔎 ตรวจเครื่องจักรประจำวัน โรง 2</h1><nav><button data-tab="chk" class="on">ตรวจ</button><button data-tab="his">ประวัติ</button><button data-tab="lib">ห้องสมุด</button></nav></header>
+<header><h1>🔎 ตรวจเครื่องจักรประจำวัน โรง 2</h1><nav><button data-tab="chk" class="on">ตรวจ</button><button data-tab="bad">ผิดปกติ</button><button data-tab="his">ประวัติ</button><button data-tab="lib">ห้องสมุด</button></nav></header>
 <main>
 <section id="chk"><div id="list"></div><div id="form" hidden></div></section>
+<section id="bad" hidden></section>
 <section id="his" hidden></section>
 <section id="lib" hidden></section>
 </main>
@@ -132,26 +133,33 @@ async function loadHis(){ const a=addD(hEnd,-13); $("his").innerHTML='<div class
   const {data,error}=await sb.from(T).select("*").gte("check_date",a).lte("check_date",hEnd).order("check_date",{ascending:false}).limit(1000);
   if(error){ $("his").innerHTML='<div class="card msg bad">โหลดประวัติไม่ได้ เช็คเน็ตแล้วกดแท็บอีกครั้ง</div>'; return; } hRows=data||[];
   const ds=[]; for(let i=0;i<14;i++) ds.push(addD(hEnd,-i)); const g=(d,id)=>hRows.find(r=>r.check_date===d&&r.machine_id===id);
-  const iss=hRows.filter(r=>r.bad_count>0&&mById(r.machine_id));
   $("his").innerHTML=`<div class="card"><div class="day"><div><label for="hE">ย้อนหลัง 14 วัน ถึงวันที่</label><input type="date" id="hE" value="${hEnd}" max="${bkk()}"></div><div><button class="pri" data-act="xls">📥 โหลด Excel</button></div></div><div class="msg" id="xm"></div></div>
-   <div class="card"><h2>ตรวจครบไหม</h2><div style="color:var(--mut);font-size:15px">✅ ปกติ · ❌ ผิดปกติ · ⏸ หยุดเครื่อง · – ยังไม่ตรวจ</div><div class="tw"><table><tr><th>เครื่อง</th>${ds.map(d=>`<th>${dm(d)}</th>`).join("")}</tr>${MACH.map(m=>`<tr><td>${esc(m.name)}<small style="display:block;color:var(--mut)">${esc(tn(m.owner))}</small></td>${ds.map(d=>{ const r=g(d,m.id), s=!r?"–":r.bad_count>0?"❌":r.state==="stop"?"⏸":"✅"; return `<td><button data-go="${d}|${m.id}" aria-label="${esc(m.name)} ${dm(d)}">${s}</button></td>`; }).join("")}</tr>`).join("")}</table></div></div>
-   <div class="card"><h2>เรื่องผิดปกติ (${iss.length})</h2>${iss.length?iss.map(r=>{ const m=mById(r.machine_id); return `<div class="iss"><b>${esc(m.name)}</b> · ${dm(r.check_date)}<div>${badOf(r,m).map(i=>i.t).join(", ")}</div><div>${esc(r.note)}</div><small style="color:var(--mut)">${esc(r.checked_by)}${sub2(r)?` (ตรวจแทน ${esc(tn(r.owner))})`:""}</small><div class="ph">${(r.images||[]).filter(okImg).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="รูปที่แนบ"></a>`).join("")}</div></div>`; }).join(""):'<div style="color:var(--mut)">ไม่มีใน 14 วันนี้</div>'}</div>`; }
+   <div class="card"><h2>ตรวจครบไหม</h2><div style="color:var(--mut);font-size:15px">✅ ปกติ · ❌ ผิดปกติ · ⏸ หยุดเครื่อง · – ยังไม่ตรวจ</div><div class="tw"><table><tr><th>เครื่อง</th>${ds.map(d=>`<th>${dm(d)}</th>`).join("")}</tr>${MACH.map(m=>`<tr><td>${esc(m.name)}<small style="display:block;color:var(--mut)">${esc(tn(m.owner))}</small></td>${ds.map(d=>{ const r=g(d,m.id), s=!r?"–":r.bad_count>0?"❌":r.state==="stop"?"⏸":"✅"; return `<td><button data-go="${d}|${m.id}" aria-label="${esc(m.name)} ${dm(d)}">${s}</button></td>`; }).join("")}</tr>`).join("")}</table></div></div>`; }
 async function xls(b){ b.disabled=true; $("xm").textContent="กำลังทำไฟล์…";
   try{ if(!window.XLSX) await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.onload=ok; s.onerror=()=>no(new Error("โหลดตัวทำ Excel ไม่ได้")); document.head.appendChild(s); });
     const w={ok:"ปกติ",bad:"ผิดปกติ"}, L=[...hRows].filter(r=>mById(r.machine_id)).sort((a,c)=>a.check_date.localeCompare(c.check_date)||MACH.indexOf(mById(a.machine_id))-MACH.indexOf(mById(c.machine_id)));
     const A=[["วันที่","เครื่อง","สถานะ",...ITEMS.map(i=>i.t),"หมายเหตุ","ผู้รับผิดชอบ","ผู้ตรวจ","ตรวจแทน","รูป"],...L.map(r=>[r.check_date,mById(r.machine_id).name,r.state==="stop"?"หยุดเครื่อง":"เดินเครื่อง",...ITEMS.map(i=>w[(r.items||{})[i.k]]||""),r.note||"",r.owner?team(r.owner).join(" + "):"",r.checked_by,sub2(r)?"ใช่":"",(r.images||[]).join(" ")])];
     const ws=XLSX.utils.aoa_to_sheet(A), wb=XLSX.utils.book_new(); ws["!cols"]=A[0].map(h=>({wch:Math.max(11,h.length+1)})); XLSX.utils.book_append_sheet(wb,ws,"ตรวจประจำวัน"); XLSX.writeFile(wb,`ตรวจเครื่องจักร_โรง2_${addD(hEnd,-13)}_ถึง_${hEnd}.xlsx`); $("xm").textContent=`โหลดแล้ว ${L.length} รายการ`;
   }catch(e){ $("xm").textContent=e.message||String(e); } b.disabled=false; }
+// ---------- ผิดปกติ: โชว์ทุกวันตั้งแต่เริ่มใช้เว็บ ใหม่สุดอยู่บน ทีละ 30 วัน ----------
+const DAY0="2026-12-26"; let bN=30, bSeq=0;
+const issue=r=>{ const m=mById(r.machine_id); return `<div class="iss"><b>${esc(m.name)}</b><div>${badOf(r,m).map(i=>i.t).join(", ")}</div><div>${esc(r.note)}</div><small style="color:var(--mut)">${esc(r.checked_by)}${sub2(r)?` (ตรวจแทน ${esc(tn(r.owner))})`:""}</small><div class="ph">${(r.images||[]).filter(okImg).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="รูปที่แนบ"></a>`).join("")}</div></div>`; };
+async function loadBad(){ const q=++bSeq, end=bkk(); let a=addD(end,1-bN); if(a<DAY0) a=DAY0; if(bN===30) $("bad").innerHTML='<div class="card">กำลังโหลด…</div>';
+  const R=[]; for(let f=0;;f+=1000){ const {data,error}=await sb.from(T).select("*").gte("check_date",a).lte("check_date",end).order("check_date",{ascending:false}).order("machine_id").range(f,f+999);
+    if(q!==bSeq) return; if(error){ $("bad").innerHTML='<div class="card msg bad">โหลดไม่ได้ เช็คเน็ตแล้วกดแท็บอีกครั้ง</div>'; return; } R.push(...data); if(data.length<1000) break; }
+  const L=R.filter(r=>mById(r.machine_id)), all=L.filter(r=>r.bad_count>0).length, ds=[]; for(let d=end;d>=a;d=addD(d,-1)) ds.push(d);
+  $("bad").innerHTML=`<div class="card"><h2>เรื่องผิดปกติ ${all} เรื่อง</h2><div style="color:var(--mut)">ตั้งแต่ ${dm(a)} ถึง ${dm(end)}</div></div>`+ds.map(d=>{ const D=L.filter(r=>r.check_date===d), B=D.filter(r=>r.bad_count>0).sort((x,y)=>MACH.indexOf(mById(x.machine_id))-MACH.indexOf(mById(y.machine_id)));
+    return `<div class="card" data-day="${d}"><h2>${d===end?"วันนี้ ":""}${dm(d)} <span class="tag ${B.length?"bad":D.length?"ok":""}">${B.length?`ผิดปกติ ${B.length} เครื่อง`:D.length?"ไม่มีเรื่องผิดปกติ":"ยังไม่มีการตรวจ"}</span></h2><div style="color:var(--mut);font-size:15px">ตรวจแล้ว ${D.length}/${MACH.length} เครื่อง</div>${B.map(issue).join("")}</div>`; }).join("")+(a>DAY0?'<button data-act="badmore" style="width:100%">ดูวันก่อนหน้านี้</button>':""); }
 // ---------- ห้องสมุด: เครื่องที่มี doc (ลิงก์คู่มือ) ใน machines.json จะกดเปิดได้ ----------
 function paintLib(){ const L=[...MACH].sort((a,b)=>!!b.doc-!!a.doc);
   $("lib").innerHTML=`<div class="card"><h2>ห้องสมุด</h2><div style="color:var(--mut)">คู่มือเครื่องจักร มีแล้ว ${L.filter(m=>m.doc).length} จาก ${L.length} เครื่อง</div></div>`+L.map(m=>m.doc?`<a class="m lb" href="${esc(m.doc)}" target="_blank" rel="noopener"><span class="n"><b>${esc(m.name)}</b><small>${esc(m.docs||"")}</small></span><span class="tag ok">📖 เปิดอ่าน</span></a>`:`<div class="m lb no"><span class="n"><b>${esc(m.name)}</b><small>${esc([m.maker,m.model].filter(Boolean).join(" · "))}</small></span><span class="tag">ยังไม่มีข้อมูล</span></div>`).join(""); }
-function tab(t){ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("chk").hidden=t!=="chk"; $("his").hidden=t!=="his"; $("lib").hidden=t!=="lib"; if(t==="lib") paintLib(); if(t==="his") loadHis(); if(t==="chk"&&!cur&&!$("list").querySelector(".msg.bad:not(:empty)")) paintList(); }
+function tab(t){ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("chk").hidden=t!=="chk"; $("his").hidden=t!=="his"; $("bad").hidden=t!=="bad"; if(t==="bad"){ bN=30; loadBad(); } $("lib").hidden=t!=="lib"; if(t==="lib") paintLib(); if(t==="his") loadHis(); if(t==="chk"&&!cur&&!$("list").querySelector(".msg.bad:not(:empty)")) paintList(); }
 document.addEventListener("click",async e=>{ const b=e.target.closest("button"); if(!b) return; const d=b.dataset;
   if(d.tab){ tab(d.tab); return; } if(d.open){ openM(d.open); return; }
   if(d.go){ const [x,id]=d.go.split("|"); if(x>bkk()) return; day=x; cur=null; $("form").hidden=true; $("list").hidden=false; tab("chk"); await loadDay(); if(me){ if(!$("list").querySelector(".msg.bad")) openM(id); } else pend=id; return; }
   if(d.me){ setMe(d.me); return; }
   if(d.st){ cur.state=d.st; paintF(); return; } if(d.v){ cur.items[b.closest(".it").dataset.i]=d.v; paintF(); return; } if(d.rm!==undefined){ cur.files.splice(+d.rm,1); paintPh(); return; }
-  if(d.act==="back"){ if(busy) return; cur=null; $("form").hidden=true; $("list").hidden=false; paintList(); } if(d.act==="reload") loadDay(); if(d.act==="chg"){ me=""; all=false; paintList(); scrollTo(0,0); } if(d.act==="all"){ all=!all; paintList(); scrollTo(0,0); } if(d.act==="oth"){ const v=$("oth").value, n=v==="*"?$("oth2").value.trim():v; if(!n){ $("othM").textContent="เลือกชื่อก่อน"; return; } setMe(n); } if(d.act==="pic") $("fl").click(); if(d.act==="save") save(); if(d.act==="xls") xls(b); });
+  if(d.act==="back"){ if(busy) return; cur=null; $("form").hidden=true; $("list").hidden=false; paintList(); } if(d.act==="badmore"){ b.disabled=true; bN+=30; loadBad(); return; } if(d.act==="reload") loadDay(); if(d.act==="chg"){ me=""; all=false; paintList(); scrollTo(0,0); } if(d.act==="all"){ all=!all; paintList(); scrollTo(0,0); } if(d.act==="oth"){ const v=$("oth").value, n=v==="*"?$("oth2").value.trim():v; if(!n){ $("othM").textContent="เลือกชื่อก่อน"; return; } setMe(n); } if(d.act==="pic") $("fl").click(); if(d.act==="save") save(); if(d.act==="xls") xls(b); });
 document.addEventListener("change",async e=>{ const t=e.target;
   if(t.id==="dDay"&&t.value){ day=t.value>bkk()?bkk():t.value; loadDay(); } if(t.id==="hE"&&t.value){ hEnd=t.value; loadHis(); } if(t.id==="oth") $("othB").hidden=t.value!=="*";
   if(t.id==="fl"){ const fs=[...t.files], c=cur; t.value=""; for(const f of fs){ try{ const b=await shrink(f); if(cur!==c) return; c.files.push({b,u:URL.createObjectURL(b)}); }catch(x){ say(x.message,"bad"); } } paintPh(); } });
