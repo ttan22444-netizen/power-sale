@@ -33,6 +33,10 @@ details{margin-top:8px;color:var(--mut)}details div{font-size:15px;white-space:p
 .iss{border-left:5px solid var(--bad);padding:4px 0 4px 12px;margin:12px 0}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chips button{border:2px solid #c5cec8;background:#fff;padding:8px 14px}.chips button.on{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}
 .who{display:flex;width:100%;text-align:left;align-items:center;gap:12px;background:#fff;border:2px solid #c5cec8;margin-top:10px;padding:16px}.who b{flex:1;font-size:19px}.meb{display:flex;align-items:center;gap:10px;margin-bottom:12px}.meb b{flex:1;font-size:18px}
+.who .ic{flex:0 0 46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:#eceff1}.who .nm{flex:1;min-width:0}.who .nm b{display:block}.who .nm small{display:block;font-size:16px;font-weight:700;color:var(--mut)}
+.who{border-left-width:8px}.who.late{background:#fdecea;border-color:#d9483b}.who.late .ic{background:#f9cdc8}.who.late small,.who.late .tag{color:#96261b}.who.part{background:#fff6e0;border-color:#e0a21b}.who.part .ic{background:#fde4a8}.who.part small,.who.part .tag{color:#7a4a00}
+.who.done{background:#eaf6ee;border-color:#2f9e57}.who.done .ic{background:#c5e8d1}.who.done small,.who.done .tag{color:#0f5c33}.who.wait{background:#edf4fd;border-color:#6ea3dc}.who.wait .ic{background:#cfe2f7}.who.wait small,.who.wait .tag{color:#1f4f86}.who.off{background:#f4f5f6}.who .tag{background:#fff}
+@media(max-width:430px){.who{padding:12px 10px;gap:9px}.who b{font-size:17px}.who .nm small{font-size:15px}.who .ic{flex-basis:40px;height:40px;font-size:21px}.who .tag{padding:4px 7px}}
 .sub2{color:#96500a}
 .hd{color:var(--ink)}.hd summary{font-size:18px;padding:4px 0}.hd div{font-size:16px;white-space:normal}.hi{border-top:1px solid var(--line);padding:12px 0}.hh{display:flex;justify-content:space-between;align-items:center;gap:8px}.hi small{color:var(--mut);font-size:15px}
 .lnb{display:block;margin-top:14px;padding:15px;border-radius:10px;background:var(--pri);color:#fff;font-weight:700;font-size:19px;text-align:center;text-decoration:none}
@@ -46,7 +50,7 @@ details{margin-top:8px;color:var(--mut)}details div{font-size:15px;white-space:p
 <section id="lib" hidden></section>
 </main>
 <script>
-const MACH=/*M*/[], PEOPLE=/*P*/[], TEAMS=/*H*/[], URL0="__URL__";
+const MACH=/*M*/[], PEOPLE=/*P*/[], TEAMS=/*H*/[], SCHED=/*C*/{}, URL0="__URL__";
 const sb=supabase.createClient(URL0,"__KEY__"), T="machine_check", TQ="machine_quick", BUCKET="power-sale";
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const bkk=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10), addD=(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*864e5).toISOString().slice(0,10);
@@ -78,7 +82,7 @@ const ITEMS=[
  {k:"w_cl",t:"ความสะอาด",s:"ตะไคร่ ตะกอน ตะแกรงกรอง",ty:"CT"},
  {k:"w_g",t:"เกจน้ำ",s:"อ่านค่าได้ ไม่แตก ไม่ค้าง",ty:"CT"}];
 const of=(L,m)=>L.filter(x=>x.ty?x.ty===m.type:m.type!=="CT"), mById=id=>MACH.find(m=>m.id===id);
-let day=bkk(), rows=[], quick=[], cur=null, busy=false, me="";
+let day=bkk(), rows=[], quick=[], nearF=[], nearQ=[], att=[], cur=null, busy=false, me="";
 // 5 คนที่มีเครื่องหลัก: เครื่องหลัก = ตรวจเต็ม (ดูแลร่วมกัน = ต้องตรวจทั้ง 2 คน แยกคนละแถว), เครื่องอื่น = ตรวจสั้น (ตาราง machine_quick แยกคนละแถว) · คนอื่นมาตรวจแทน = ตรวจเต็ม
 const CREW=TEAMS.flat(), QDAY0="2026-12-28", qOf=(L,d,id,n)=>L.find(q=>q.check_date===d&&q.machine_id===id&&q.checked_by===n);
 const own=(m,n)=>team(m.owner).includes(n), isDone=(F,L,d,m,n)=>!!qOf(F,d,m.id,n)||(!own(m,n)&&!!qOf(L,d,m.id,n));
@@ -87,12 +91,32 @@ const sn=n=>String(n||"").replace(/^(นาย|นางสาว|นาง|น\
 const team=o=>TEAMS.find(t=>t[0]===o)||(o?[o]:[]), tn=o=>team(o).map(sn).join(" + "), mine=n=>MACH.filter(m=>team(m.owner).includes(n));
 const sub2=r=>r&&r.owner&&!team(r.owner).includes(r.checked_by); // คนร่วมชุดเดียวกัน ไม่นับว่าตรวจแทน
 const badOf=(r,m)=>of(ITEMS,m).filter(i=>(r.items||{})[i.k]==="bad");
-const tag=r=>!r?'<span class="tag">ยังไม่ตรวจ</span>':r.bad_count>0?`<span class="tag bad">ผิดปกติ ${+r.bad_count}</span>`:`<span class="tag ok">${r.state==="stop"?"หยุดเครื่อง":"ปกติ"}</span>`;
+const tag=r=>!r?'<span class="tag">⬜ ยังไม่ตรวจ</span>':r.bad_count>0?`<span class="tag bad">⚠️ ผิดปกติ ${+r.bad_count}</span>`:`<span class="tag ok">${r.state==="stop"?"⏹️ หยุดเครื่อง":"✅ ปกติ"}</span>`;
+// ---------- สถานะตามกะ (หน้าเลือกชื่อ) ---------- กะ: [ชั่วโมงเริ่ม, จบ, shift_start ในตารางเช็คชื่อ, ชื่อ] ตรงกับ tools/shift_alert.py
+const SH={"กะA":[7,16,"07:00","กะเช้า"],"กะAH":[6,16,"07:00","กะเช้า"],"กะAC":[7,19,"07:00","กะเช้า"],"กะACH":[7,19,"07:00","กะเช้า"],"กะB":[15,24,"15:00","กะบ่าย"],"กะBH":[15,24,"15:00","กะบ่าย"],"กะBC":[19,31,"19:00","กะดึก"],"กะBCH":[19,31,"19:00","กะดึก"],"กะC":[23,32,"23:00","กะดึก"],"กะCH":[23,32,"23:00","กะดึก"]};
+const h2=h=>String(h===24?24:h%24).padStart(2,"0")+":00";
+function shiftOf(n,d){ const c=(SCHED[n]||{s:{}}).s[d], x=SH[c]; if(!x) return null; const z=Date.parse(d+"T00:00:00+07:00"); return {d,a:z+x[0]*36e5,b:z+x[1]*36e5,st:x[2],nm:x[3],h0:h2(x[0]),h1:h2(x[1])}; }
+// จำนวนเครื่องที่คนนี้ตรวจในกะนั้น (นับจากเวลาบันทึก เผื่อเริ่มก่อนกะ 1 ชม. เหมือนแจ้งเตือน) กะดึกจึงนับข้ามเที่ยงคืนได้
+function shiftN(n,s){ const w=L=>L.filter(r=>{ const t=Date.parse(r.updated_at); return r.checked_by===n&&t>=s.a-36e5&&t<=s.b; }), F=w(nearF), Q=w(nearQ); return MACH.filter(m=>F.some(r=>r.machine_id===m.id)||(!own(m,n)&&Q.some(r=>r.machine_id===m.id))).length; }
+function status(n,now=Date.now()){ const N=MACH.length, k=today(n), isT=day===bkk(), S=shiftOf(n,day), Y=isT?shiftOf(n,addD(day,-1)):null, dn={c:"done",i:"✅",t:"ตรวจครบแล้ว",k:N};
+  const act=[Y,S].find(s=>s&&now>=s.a&&now<s.b), next=isT&&S&&now<S.a?S:null, end=[S,Y].find(s=>s&&now>=s.b&&(!isT||s.b>Date.parse(day+"T00:00:00+07:00"))), s=act||next||end;
+  if(!s) return k>=N?dn:k?{c:"part",i:"⏳",t:`เหลืออีก ${N-k} เครื่อง`,k}:{c:"off",i:"🏖️",t:(SCHED[n]||{s:{}}).s[day]==="หยุด"?"วันหยุด":"ไม่มีกะ",k};
+  const c=act||end===s?Math.max(k,shiftN(n,s)):k, A=att.find(a=>a.att_date===s.d&&a.shift_start.slice(0,5)===s.st&&a.emp_id===SCHED[n].id);
+  if(c>=N) return dn;
+  if(A&&(A.status==="ลา"||A.status==="ขาด")&&!c) return {c:"off",i:"🙅",t:A.status==="ลา"?"ลา":"ขาดงาน",k:c};
+  if(s===next) return {c:c?"part":"wait",i:c?"⏳":"🕒",t:c?`เหลืออีก ${N-c} เครื่อง`:`ยังไม่ถึงกะ · ${s.nm} เริ่ม ${s.h0}`,k:c};
+  if(s===act) return c?{c:"part",i:"⏳",t:`กำลังตรวจ เหลืออีก ${N-c} เครื่อง · จบกะ ${s.h1}`,k:c}:{c:"late",i:"🚨",t:`ถึงกะแล้ว ยังไม่ตรวจ · จบกะ ${s.h1}`,k:c};
+  return {c:c?"part":"late",i:c?"⚠️":"❌",t:c?`จบ${s.nm}แล้ว ยังขาด ${N-c} เครื่อง`:`จบ${s.nm}แล้ว ไม่ได้ตรวจ`,k:c}; }
 
-async function loadDay(){ const d=day; $("list").innerHTML='<div class="card">กำลังโหลด…</div>';
-  const [{data,error:e1},{data:qd,error:e2}]=await Promise.all([sb.from(T).select("*").eq("check_date",d),sb.from(TQ).select("*").eq("check_date",d)]), error=e1||e2; if(d!==day) return;
+async function loadDay(quiet){ const d=day, a=addD(d,-1), z=addD(d,1); if(!quiet) $("list").innerHTML='<div class="card">กำลังโหลด…</div>';
+  const near=t=>sb.from(t).select("check_date,machine_id,checked_by,updated_at").gte("check_date",a).lte("check_date",z);
+  const [{data,error:e1},{data:qd,error:e2},{data:nf,error:e3},{data:nq,error:e4},{data:ad}]=await Promise.all([sb.from(T).select("*").eq("check_date",d),sb.from(TQ).select("*").eq("check_date",d),near(T),near(TQ),sb.from("attendance_f2").select("att_date,shift_start,emp_id,status").gte("att_date",a).lte("att_date",d)]), error=e1||e2||e3||e4; if(d!==day||(quiet&&(error||!idle()))) return;
   if(error){ $("list").innerHTML='<div class="card"><div class="msg bad">โหลดข้อมูลไม่ได้ เช็คเน็ตแล้วลองใหม่</div><div class="row"><button class="pri" data-act="reload">ลองใหม่</button></div></div>'; return; }
-  rows=data||[]; quick=qd||[]; paintList(); }
+  rows=data||[]; quick=qd||[]; nearF=nf||[]; nearQ=nq||[]; att=ad||[]; paintList(); }
+// หน้าเลือกชื่อเปิดค้างไว้ สีจะตามเวลาเอง (ไม่รบกวนถ้ากำลังเลือกชื่อคนตรวจแทน)
+const idle=()=>!me&&!cur&&!document.hidden&&!$("chk").hidden&&$("oth")&&!$("oth").value&&document.activeElement!==$("oth");
+let dayT=bkk(); const refresh=()=>{ if(!idle()) return; const t=bkk(); if(t!==dayT){ if(day===dayT) day=t; dayT=t; } loadDay(true); };
+setInterval(refresh,12e4); document.addEventListener("visibilitychange",refresh);
 // ลิงก์แชร์ของไลน์เปิดแอพได้เฉพาะมือถือ — บนคอมให้คัดลอกไปวางในไลน์แทน
 const PHONE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 async function copyLine(){ const t=lineText(); let ok=false; try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){ const a=document.createElement("textarea"); a.value=t; a.style.cssText="position:fixed;opacity:0"; document.body.appendChild(a); a.select(); try{ ok=document.execCommand("copy"); }catch(x){} a.remove(); }
@@ -105,11 +129,11 @@ function lineText(){ const T0=MACH.length, X=CREW.map(n=>({n:sn(n),M:MACH.filter
     ...(no.length?["",`❌ ยังไม่ตรวจ ${no.length} คน`,...no.map(x=>"- "+x.n)]:[]),
     ...(bad.length?["","⚠️ ผิดปกติ: "+bad.join(", ")]:[]),"","เข้าเว็บ: https://tinyurl.com/ksp-kppp-tg"].join("\n"); }
 // หน้าแรก: เลือกว่าใครเป็นคนตรวจ
-function paintWho(){ $("list").innerHTML=`<div class="card"><h2>ใครเป็นคนตรวจ</h2><div style="color:var(--mut)">กดชื่อตัวเอง · วันที่ ${dm(day)} ตรวจแล้วกี่เครื่องดูด้านขวา</div>${CREW.map(n=>{ const L=MACH, k=today(n); return `<button class="who" data-me="${esc(n)}"><b>${esc(n)}</b><span class="tag ${k===L.length?"ok":""}">${k}/${L.length} เครื่อง</span></button>`; }).join("")}
+function paintWho(){ $("list").innerHTML=`<div class="card"><h2>ใครเป็นคนตรวจ</h2><div style="color:var(--mut)">กดชื่อตัวเอง · วันที่ ${dm(day)} สีบอกสถานะตามกะ</div>${CREW.map(n=>{ const x=status(n); return `<button class="who ${x.c}" data-me="${esc(n)}"><span class="ic" aria-hidden="true">${x.i}</span><span class="nm"><b>${esc(n)}</b><small>${x.t}</small></span><span class="tag">${x.k}/${MACH.length}</span></button>`; }).join("")}
    <h3>คนอื่นมาตรวจแทน</h3><select id="oth" aria-label="คนอื่นมาตรวจแทน"><option value=""></option>${PEOPLE.filter(p=>!CREW.includes(p)).map(p=>`<option>${esc(p)}</option>`).join("")}<option value="*">ไม่มีชื่อในรายการ (พิมพ์ชื่อ)</option></select><div id="othB" hidden style="margin-top:8px"><label for="oth2">ชื่อคนตรวจ</label><input id="oth2"></div><div class="row"><button data-act="oth">ตรวจแทน</button></div><div class="msg bad" id="othM" role="status"></div></div>
    <div class="card"><h2>แจ้งในไลน์</h2><div style="white-space:pre-line;color:var(--mut)">${esc(lineText())}</div>${PHONE?`<a class="lnb" href="https://line.me/R/share?text=${encodeURIComponent(lineText())}" target="_blank" rel="noopener">ส่งเข้าไลน์</a><button data-act="cp" style="width:100%;margin-top:10px">คัดลอกข้อความ</button>`:`<button class="pri" data-act="cp" style="width:100%;margin-top:14px;padding:15px;font-size:19px">คัดลอกข้อความ</button>`}<div class="msg" id="cpM" role="status"></div></div>`; }
 function setMe(n){ me=n; paintList(); scrollTo(0,0); }
-const qtag=q=>q.bad?'<span class="tag bad">ไม่ปกติ</span>':`<span class="tag ok">${q.state==="stop"?"ไม่เดิน":"ปกติ"}</span>`;
+const qtag=q=>q.bad?'<span class="tag bad">⚠️ ไม่ปกติ</span>':`<span class="tag ok">${q.state==="stop"?"⏹️ ไม่เดิน":"✅ ปกติ"}</span>`;
 function paintList(){ if(!me) return paintWho(); const crew=CREW.includes(me), n=today(me), F=m=>rows.filter(x=>x.machine_id===m.id);
   const G=crew?[["🔧 เครื่องหลักของฉัน",MACH.filter(m=>own(m,me)),"ตรวจเต็ม + รูป"],["👀 เครื่องอื่น",MACH.filter(m=>!own(m,me)),"ตรวจสั้น"]]:[["⚙️ เทอร์ไบน์",MACH.filter(m=>m.type!=="CT"),""],["💧 Cooling Tower",MACH.filter(m=>m.type==="CT"),""]];
   const ok=m=>isDone(rows,quick,day,m,me);
