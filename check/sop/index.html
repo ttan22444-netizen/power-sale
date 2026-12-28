@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>SOP รับไฟโรงงาน 3</title>
+<style>
+:root{--red:#c8161d;--grn:#17733c;--ink:#1d2730;--mut:#56616c;--line:#d8dedb;--c:var(--ink)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:17px/1.45 system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:#f3f6f4;color:var(--ink)}
+header{background:#0f3d26;color:#fff;padding:12px 16px}header h1{margin:6px 0 0;font-size:21px}header a{color:#cdeed8;display:inline-block;padding:4px 0}
+main{max-width:860px;margin:0 auto;padding:14px 12px 60px}
+.draft{background:#fff6e0;border:1px solid #e0a21b;border-radius:10px;padding:10px 14px;font-weight:600;color:#6b4200;margin-bottom:14px}
+h2{font-size:22px;margin:4px 0 10px}h3{font-size:18px;margin:20px 0 8px}
+a:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.pick a{display:block;color:#fff;text-decoration:none;border-radius:14px;padding:20px 18px;background:var(--c)}
+.pick b{display:block;font-size:25px;line-height:1.25}.pick span{display:block;margin-top:6px}.pick i{display:block;font-style:normal;font-weight:700;margin-top:14px}
+.off{--c:var(--red)}.on{--c:var(--grn)}
+.top{background:var(--c);color:#fff;border-radius:12px;padding:14px 16px}.top b{display:block;font-size:21px}
+.tabs{display:flex;gap:6px;position:sticky;top:0;z-index:2;background:#f3f6f4;padding:10px 0}
+.tabs a{flex:1;text-align:center;text-decoration:none;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:10px;padding:11px 4px;font-weight:700}.tabs a.cur{background:var(--c);border-color:var(--c);color:#fff}
+.use{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:4px}.use div{background:#fff;border:2px solid var(--grn);border-radius:12px;padding:12px 14px}.use div+div{border-color:var(--red)}.use ul{margin:6px 0 0;padding-left:20px}
+.st{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;color:inherit;text-decoration:none}
+.st>i{flex:0 0 38px;height:38px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700}.st>span{flex:1}.st b{display:block}.st small{font-size:15px;color:var(--mut)}.st em{font-style:normal;color:var(--mut);font-size:15px;white-space:nowrap}
+.stop{border:2px solid var(--ink);background:#fff;border-radius:10px;padding:12px 14px;font-weight:700;margin:12px 0}
+.dl{display:flex;gap:10px;flex-wrap:wrap}.dl a{flex:1 1 200px;text-align:center;text-decoration:none;border:2px solid var(--c);color:var(--c);background:#fff;border-radius:10px;padding:12px;font-weight:700}
+.pg{margin:0 0 14px;scroll-margin-top:76px}.pg img{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px}.pg figcaption{color:var(--mut);font-size:15px;padding:4px 2px}
+</style></head><body>
+<header><a href="../#tab-lib">← ห้องสมุด</a><h1>SOP รับไฟโรงงาน 3 เข้าโรงงาน 2</h1></header>
+<main><div class="draft">⚠️ ฉบับร่าง แก้ไขครั้งที่ 00 ยังไม่ผ่านการอนุมัติ</div><div id="v"></div></main>
+<script>
+// เพิ่ม/แก้ SOP: เปลี่ยนไฟล์ off.* / on.* และรูปหน้า <ชุด>-p<n>.webp (SOP), <ชุด>-s<n>.webp (สไลด์) แล้วแก้ข้อมูลตรงนี้  ขั้น = [ทำอะไร, ผ่านเมื่อ, หน้าใน SOP]
+const D={
+off:{ask:"ไม่มีไฟเลย",sub:"Gen ยังไม่จ่ายไฟ และเบรกเกอร์ Sync เปิดทั้ง 2 ตัว",t:"เอาไฟจากโรงงาน 3 มาจ่ายโรงงาน 2",only:"ใช้เมื่อโรงงาน 2 ไม่มีไฟเลย หรือ Gen ยังไม่จ่ายไฟ เท่านั้น",p:[[1125,1578],[1124,1267],[1123,1425],[1123,1412],[1123,1284],[1123,1458],[1123,1336],[1123,1236],[1123,1187],[1123,1236]],s:[[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825]],chk:10,bad:9,
+ yes:["โรงงาน 2 ไม่มีไฟเลย","Gen (TG1N, TG2N) ยังไม่จ่ายไฟ และเบรกเกอร์ Sync เปิดทั้ง 2 ตัว","โรงงาน 3 มีไฟ 6.6 kV พร้อมจ่าย"],no:["TG1N หรือ TG2N จ่ายไฟเข้าบัสอยู่ (ต้องขนานก่อน)","ไม่แน่ใจว่าบัสโรงงาน 2 ดับจริง","มี Alarm ค้างที่ตู้ใดตู้หนึ่ง"],
+ key:"ไม่แน่ใจว่าบัสดับจริง ให้ถือว่ามีไฟ หยุด และแจ้งหัวหน้ากะ",
+ st:[["ยืนยันว่าโรงงาน 2 ไม่มีไฟจริง","Sync TG1N และ TG2N เปิด บัสดับ",5],["เช็กแรงดัน 6.6 kV","ไฟ R S T ครบ และ Vavg อยู่ในช่วง",5],["เคลียร์ Alarm ทั้ง 2 ตู้","ไฟ Alarm ดับหมดก่อนสับ",6],["สับเบรกเกอร์ 6.6 kV","ที่หน้าตู้: LOC ดึงคัน บิด ON",7],["เช็กไฟถึงตู้ 3.3 kV","ไฟ R S T ครบ และแรงดันอยู่ในช่วง",7],["ยืนยันบัสดับอีกครั้ง","ทำทุกครั้งก่อนสับ 3.3 kV",8],["สับเบรกเกอร์ 3.3 kV","ที่หน้าตู้: LOC ดึงคัน บิด ON",8],["รับโหลดทีละตัว","กระแสฝั่ง 3.3 kV ไม่เกิน 700 A",9]]},
+on:{ask:"มีไฟอยู่แล้ว",sub:"Gen จ่ายไฟอยู่ ต้องการไฟโรงงาน 3 มาช่วยแบ่งโหลด",t:"ขนานไฟโรงงาน 3 ช่วยโรงงาน 2",only:"ใช้เมื่อโรงงาน 2 มีไฟอยู่แล้ว (Gen จ่ายไฟอยู่) เท่านั้น",p:[[1125,1618],[1124,1469],[1123,1425],[1123,1412],[1123,1164],[1123,1458],[1125,1527],[1123,1111],[1123,1394],[1123,1400],[1123,1393],[1123,1537],[1123,1616]],s:[[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825],[1467,825]],chk:13,bad:13,
+ yes:["บัสโรงงาน 2 มีไฟอยู่แล้ว จาก TG1N หรือ TG2N หรือทั้งคู่","ต้องการไฟโรงงาน 3 มาช่วยแบ่งโหลด","โรงงาน 3 มีไฟ 6.6 kV พร้อมจ่าย"],no:["โรงงาน 2 ไม่มีไฟเลย (ใช้ชุดสีแดง)","มี Alarm หรือไฟ FAULT ค้าง","แรงดันหรือความถี่โรงงาน 2 ยังแกว่ง"],
+ key:"ห้ามสับเบรกเกอร์ 3.3 kV เอง ทั้งที่หน้าตู้และที่คันสับบนโต๊ะขาว ต้องให้ AUTO SYNC. เป็นตัวสับเท่านั้น",
+ st:[["ยืนยันบัสโรงงาน 2 มีไฟ","Gen จ่ายอยู่อย่างน้อย 1 ตัว ค่านิ่ง",5],["เช็กแรงดัน 6.6 kV","ไฟ R S T ครบ และ Vavg อยู่ในช่วง",5],["เคลียร์ Alarm ทั้ง 2 ตู้","ไฟ Alarm ดับหมดก่อนสับ",6],["สับเบรกเกอร์ 6.6 kV รอไว้","หน้าตู้: LOC ดึงคัน บิด ON",7],["เช็กไฟถึงตู้ 3.3 kV","ไฟ R S T ครบ แล้วบิด REM",7],["ปรับ SPEED DROOP ไปที่ 30","ที่ Governor ทั้ง TG1N และ TG2N",8],["โต๊ะขาว: MANUAL ปรับ V และ Hz","2 ฝั่งใกล้เคียงกัน",9],["โต๊ะขาว: AUTO กด ON รอ Sync","ไฟ CLOSE ของ 3.3 kV ติด",11],["ดึงโหลดจากโรงงาน 3","ลด Gen ทีละนิด ไม่เกิน 700 A",11],["คืนโหลดให้ Gen","Bustie 3.3kV ใกล้ 0 kW",12],["เลิกใช้: OPEN 6.6 kV แล้ว OPEN 3.3 kV","ไฟ OPEN ติดทั้ง 2 ตัว",12],["ปรับ SPEED DROOP กลับไปที่ 0","ปรับ Hz กลับมาที่ 50 Hz",12]]}};
+const V=document.getElementById("v"), li=a=>a.map(x=>`<li>${x}</li>`).join("");
+const pics=(k,c,L,w)=>L.map(([W,H],i)=>`<figure class="pg" id="${c}${i+1}"><a href="${k}-${c}${i+1}.webp" target="_blank" rel="noopener"><img src="${k}-${c}${i+1}.webp" width="${W}" height="${H}" loading="lazy" alt="${w} ${i+1}"></a><figcaption>${w} ${i+1} / ${L.length}</figcaption></figure>`).join("");
+let was="";
+function go(){ const [k,t="step",n]=location.hash.slice(1).split("/"), d=Object.hasOwn(D,k)?D[k]:null;
+  if(!d){ was=""; V.innerHTML=`<h2>ตอนนี้โรงงาน 2 มีไฟไหม</h2><div class="pick">${Object.entries(D).map(([k,d])=>`<a class="${k}" href="#${k}"><b>${d.ask}</b><span>${d.sub}</span><i>${d.t} · ${d.st.length} ขั้น →</i></a>`).join("")}</div><div class="stop">ไม่แน่ใจว่าบัสดับจริง ให้ถือว่ามีไฟ หยุด และแจ้งหัวหน้ากะ</div>`; scrollTo(0,0); return; }
+  if(was!==k+t){ was=k+t; const tb=(x,l)=>`<a href="#${k}/${x}" class="${x===t?"cur":""}"${x===t?' aria-current="page"':""}>${l}</a>`;
+    V.innerHTML=`<div class="${k}"><p style="margin:0 0 8px"><a href="#" style="color:inherit">← เลือกกรณีใหม่</a></p><div class="top"><b>${d.t}</b>${d.only}</div><nav class="tabs">${tb("step","ขั้นตอน")}${tb("sop","SOP เต็ม")}${tb("slide","สไลด์สอน")}</nav>${
+     t==="sop"?`<div class="dl" style="margin-bottom:12px"><a href="${k}.pdf" target="_blank" rel="noopener">📄 เปิด / พิมพ์ PDF</a></div>`+pics(k,"p",d.p,"SOP หน้า")
+     :t==="slide"?`<div class="dl" style="margin-bottom:12px"><a href="${k}.pptx" download="${k==="off"?"สอนรับไฟโรงงาน 3 เข้าบัสโรงงาน 2":"สอนขนานไฟโรงงาน 3 ช่วยโรงงาน 2"}.pptx">📥 โหลด PowerPoint</a></div>`+pics(k,"s",d.s,"สไลด์")
+     :`<div class="use"><div><b>✅ ใช้เมื่อ</b><ul>${li(d.yes)}</ul></div><div><b>⛔ ห้ามใช้เมื่อ</b><ul>${li(d.no)}</ul></div></div><div class="stop">${d.key}</div><h3>${d.st.length} ขั้น กดเพื่อดูรูปและวิธีทำ</h3><p style="margin:-4px 0 10px"><a href="#${k}/sop/1" style="color:inherit">อ่านความปลอดภัยและ PPE ก่อนเริ่ม (SOP หน้า 1)</a></p>${d.st.map((s,i)=>`<a class="st" href="#${k}/sop/${s[2]}"><i>${i+1}</i><span><b>${s[0]}</b><small>${s[1]}</small></span><em>หน้า ${s[2]} ›</em></a>`).join("")}<div class="stop">ขั้นไหนไม่ผ่าน ให้หยุด และแจ้งหัวหน้ากะ</div><div class="dl"><a href="#${k}/sop/${d.bad}">เมื่อพบความผิดปกติ</a><a href="#${k}/sop/${d.chk}">Checklist</a></div>`}</div>`; if(!n) scrollTo(0,0); }
+  if(n){ const e=document.getElementById((t==="slide"?"s":"p")+n); if(e) e.scrollIntoView(); } }
+addEventListener("hashchange",go); go();
+</script></body></html>
