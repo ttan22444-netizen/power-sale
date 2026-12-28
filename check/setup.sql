@@ -29,3 +29,6 @@ alter table public.machine_quick enable row level security;
 create policy "mq_read" on public.machine_quick for select to anon using (true);
 create policy "mq_insert" on public.machine_quick for insert to anon with check (true);
 create policy "mq_update" on public.machine_quick for update to anon using (true) with check (true);
+-- (28 ธ.ค. 2026) เครื่องที่ดูแลร่วมกัน ต้องตรวจเต็มทั้ง 2 คน — เปลี่ยนเป็น 1 คน 1 เครื่อง 1 แถวต่อวัน
+alter table public.machine_check drop constraint if exists machine_check_check_date_machine_id_key;
+alter table public.machine_check add constraint machine_check_day_machine_by_key unique (check_date, machine_id, checked_by);
