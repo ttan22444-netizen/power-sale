@@ -235,7 +235,7 @@ async function loadBad(){ const q=++bSeq, end=bkk(); let a=addD(end,1-bN); if(a<
     return `<div class="card" data-day="${d}"><h2>${d===end?"วันนี้ ":""}${dm(d)} <span class="tag ${B.length?"bad":D.length?"ok":""}">${B.length?`ผิดปกติ ${BM} เครื่อง`:D.length?"ไม่มีเรื่องผิดปกติ":"ยังไม่มีการตรวจ"}</span></h2><div style="color:var(--mut);font-size:15px">ตรวจเต็มแล้ว ${new Set(D.map(r=>r.machine_id)).size}/${MACH.length} เครื่อง</div>${B.map(issue).join("")}</div>`; }).join("")+(a>DAY0?'<button data-act="badmore" style="width:100%">ดูวันก่อนหน้านี้</button>':""); }
 // ---------- ห้องสมุด: เครื่องที่มี doc (ลิงก์คู่มือ) ใน machines.json จะกดเปิดได้ ----------
 // SOP: ไฟล์อยู่ใน check/sop/ เพิ่มเรื่องใหม่ให้เพิ่มแถวตรงนี้
-const SOP=[{u:"sop/#off",c:"#c8161d",n:8,t:"เอาไฟโรงงาน 3 มาจ่ายโรงงาน 2",s:"ใช้ตอนโรงงาน 2 ไม่มีไฟเลย · มีสไลด์สอน",d:"ฉบับร่าง"},{u:"sop/#on",c:"#17733c",n:12,t:"ขนานไฟโรงงาน 3 ช่วยโรงงาน 2",s:"ใช้ตอน TG1N จ่ายไฟอยู่เครื่องเดียว · มีสไลด์สอน",d:"ฉบับร่าง"}];
+const SOP=[{u:"sop/#off",c:"#17733c",n:8,t:"เอาไฟโรงงาน 3 มาจ่ายโรงงาน 2",s:"ใช้ตอนโรงงาน 2 ไม่มีไฟเลย · มีสไลด์สอน",d:"ฉบับร่าง"},{u:"sop/#on",c:"#c8161d",n:12,t:"ขนานไฟโรงงาน 3 ช่วยโรงงาน 2",s:"ใช้ตอน TG1N จ่ายไฟอยู่เครื่องเดียว · มีสไลด์สอน",d:"ฉบับร่าง"}];
 const LIC={MS:"⚡",PU:"💧",SS:"⚙️",CT:"🌀"};
 function paintLib(){ const Y=MACH.filter(m=>m.doc), N=MACH.filter(m=>!m.doc);
   $("lib").innerHTML=`<div class="lbg s"><div class="lbh"><i>📋</i><div><h2>SOP</h2><div>วิธีทำงาน ทำตามทีละขั้น</div></div></div>${SOP.map(x=>`<a class="m lb sop" href="${x.u}" style="--c:${x.c}"><span class="lbn">${x.n}<small>ขั้น</small></span><span class="n"><b>${x.t}</b><small>${x.s}</small>${x.d?`<em>${x.d}</em>`:""}</span><span class="tag">ดูขั้นตอน</span></a>`).join("")}</div>
