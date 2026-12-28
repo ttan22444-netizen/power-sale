@@ -44,7 +44,7 @@ li>div{padding:.3mm 2.5mm}li h2{font-size:var(--h);line-height:1.18}li p{font-si
 li>em{font-style:normal;font-weight:700;font-size:12pt;text-align:center;align-self:stretch;display:grid;place-items:center;background:#eceff1;border-left:.3mm solid #777;padding:0 1mm;line-height:1.2}
 .f{display:grid;grid-template-columns:1fr 27mm;gap:4mm;border:.7mm solid var(--c);border-radius:2.5mm;padding:1.6mm 3mm 1mm 4mm}.f h3{color:var(--c);font-size:14pt;line-height:1.25}.f ul{padding:0;font-size:12pt;line-height:1.3}
 .q{text-align:center;font-size:9pt;line-height:1.2}.q svg{width:21mm;height:21mm;display:block;margin:auto}
-.t{display:flex;justify-content:space-between;font-size:12.5pt}.z{display:flex;justify-content:space-between;font-size:10pt;color:#333}'''
+.z{display:flex;justify-content:space-between;font-size:10pt;color:#333}'''
 def qr(k):
     b=io.BytesIO(); qrcode.make(URL+k,image_factory=qrcode.image.svg.SvgPathImage,border=1).save(b); return b.getvalue().decode().split('?>',1)[1]
 def page(k,d):
@@ -54,8 +54,7 @@ def page(k,d):
 <div class="p"><b>ก่อนเริ่ม:</b> ผ่านอบรมแรงสูง · 2 คนขึ้นไป · สวม PPE · ปิดประตูตู้ · ไม่มีคนทำงานหรือป้าย LOTO ค้าง</div>
 <ol>{''.join(f'<li><i>{i}</i><div><h2>{a}</h2><p>{b}</p></div><em>{c}</em></li>' for i,(a,b,c) in enumerate(d['s'],1))}</ol>
 <div class="f"><div><h3>ขั้นไหนไม่ผ่าน หยุด แจ้งหัวหน้ากะ</h3><ul>{''.join(f'<li2>{x}</li2>' for x in d['b']).replace('<li2>','<div>• ').replace('</li2>','</div>')}</ul></div><div class="q">{qr(k)}สแกนดู SOP เต็ม</div></div>
-<div class="t"><span>โทร หัวหน้ากะ ........................</span><span>โรงงาน 3 ........................</span><span>วิศวกร ........................</span></div>
-<div class="z"><span>SOP หน้าตู้ · ฉบับร่าง แก้ไขครั้งที่ 00 ยังไม่ผ่านการอนุมัติ</span><span>ผู้อนุมัติ .............................. วันที่ ....../....../......</span></div></div>'''
+<div class="z"><span>SOP หน้าตู้ · ฉบับร่าง แก้ไขครั้งที่ 00 ยังไม่ผ่านการอนุมัติ</span></div></div>'''
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch()
