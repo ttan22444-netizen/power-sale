@@ -27,6 +27,7 @@ a:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
 <header><a href="../../home/">← รวมเว็บ TG</a><h1>SOP รับไฟโรงงาน 3 เข้าโรงงาน 2</h1></header>
 <main><div class="draft">⚠️ ฉบับร่าง แก้ไขครั้งที่ 00 ยังไม่ผ่านการอนุมัติ</div><div id="v"></div></main>
 <script>
+// Checklist พิมพ์ off-check.pdf / on-check.pdf สร้างจาก tools/sop_check.py
 // แผ่นติดหน้าตู้ off-a4.pdf / on-a4.pdf สร้างจาก tools/sop_a4.py (แก้เนื้อหา SOP แล้วต้องแก้ที่นั่นด้วย)
 // เพิ่ม/แก้ SOP: เปลี่ยนไฟล์ off.* / on.* และรูปหน้า <ชุด>-p<n>.webp (SOP), <ชุด>-s<n>.webp (สไลด์) แล้วแก้ข้อมูลตรงนี้  ขั้น = [ทำอะไร, ผ่านเมื่อ, หน้าใน SOP]
 const D={
@@ -44,10 +45,10 @@ let was="";
 function go(){ const [k,t="step",n]=location.hash.slice(1).split("/"), d=Object.hasOwn(D,k)?D[k]:null;
   if(!d){ was=""; V.innerHTML=`<h2>ตอนนี้โรงงาน 2 มีไฟไหม</h2><div class="pick">${Object.entries(D).map(([k,d])=>`<a class="${k}" href="#${k}"><b>${d.ask}</b><span>${d.sub}</span><i>${d.t} · ${d.st.length} ขั้น →</i></a>`).join("")}</div><div class="stop">ไม่แน่ใจว่าบัสดับจริง ให้ถือว่ามีไฟ หยุด และแจ้งหัวหน้ากะ</div>`; scrollTo(0,0); return; }
   if(was!==k+t){ was=k+t; const tb=(x,l)=>`<a href="#${k}/${x}" class="${x===t?"cur":""}"${x===t?' aria-current="page"':""}>${l}</a>`;
-    V.innerHTML=`<div class="${k}"><p style="margin:0 0 8px"><a href="#" style="color:inherit">← เลือกกรณีใหม่</a></p><div class="top"><b>${d.t}</b>${d.only}</div><div class="dl" style="margin-top:10px"><a href="${k}-a4.pdf" target="_blank" rel="noopener">🖨️ แผ่นติดหน้าตู้ 1 หน้า A4</a></div><nav class="tabs">${tb("step","ขั้นตอน")}${tb("sop","SOP เต็ม")}${tb("slide","สไลด์สอน")}</nav>${
+    V.innerHTML=`<div class="${k}"><p style="margin:0 0 8px"><a href="#" style="color:inherit">← เลือกกรณีใหม่</a></p><div class="top"><b>${d.t}</b>${d.only}</div><div class="dl" style="margin-top:10px"><a href="${k}-a4.pdf" target="_blank" rel="noopener">🖨️ แผ่นติดหน้าตู้ A4</a><a href="${k}-check.pdf" target="_blank" rel="noopener">✅ Checklist พิมพ์ A4</a></div><nav class="tabs">${tb("step","ขั้นตอน")}${tb("sop","SOP เต็ม")}${tb("slide","สไลด์สอน")}</nav>${
      t==="sop"?`<div class="dl" style="margin-bottom:12px"><a href="${k}.pdf" target="_blank" rel="noopener">📄 เปิด / พิมพ์ PDF</a></div>`+pics(k,"p",d.p,"SOP หน้า")
      :t==="slide"?`<div class="dl" style="margin-bottom:12px"><a href="${k}.pptx" download="${k==="off"?"สอนรับไฟโรงงาน 3 เข้าบัสโรงงาน 2":"สอนขนานไฟโรงงาน 3 ช่วยโรงงาน 2"}.pptx">📥 โหลด PowerPoint</a></div>`+pics(k,"s",d.s,"สไลด์")
-     :`<div class="use"><div><b>✅ ใช้เมื่อ</b><ul>${li(d.yes)}</ul></div><div><b>⛔ ห้ามใช้เมื่อ</b><ul>${li(d.no)}</ul></div></div><div class="stop">${d.key}</div><h3>${d.st.length} ขั้น กดเพื่อดูรูปและวิธีทำ</h3><p style="margin:-4px 0 10px"><a href="#${k}/sop/1" style="color:inherit">อ่านความปลอดภัยและ PPE ก่อนเริ่ม (SOP หน้า 1)</a></p>${d.st.map((s,i)=>`<a class="st" href="#${k}/sop/${s[2]}"><i>${i+1}</i><span><b>${s[0]}</b><small>${s[1]}</small></span><em>หน้า ${s[2]} ›</em></a>`).join("")}<div class="stop">ขั้นไหนไม่ผ่าน ให้หยุด และแจ้งหัวหน้ากะ</div><div class="dl"><a href="#${k}/sop/${d.bad}">เมื่อพบความผิดปกติ</a><a href="#${k}/sop/${d.chk}">Checklist</a></div>`}</div>`; if(!n) scrollTo(0,0); }
+     :`<div class="use"><div><b>✅ ใช้เมื่อ</b><ul>${li(d.yes)}</ul></div><div><b>⛔ ห้ามใช้เมื่อ</b><ul>${li(d.no)}</ul></div></div><div class="stop">${d.key}</div><h3>${d.st.length} ขั้น กดเพื่อดูรูปและวิธีทำ</h3><p style="margin:-4px 0 10px"><a href="#${k}/sop/1" style="color:inherit">อ่านความปลอดภัยและ PPE ก่อนเริ่ม (SOP หน้า 1)</a></p>${d.st.map((s,i)=>`<a class="st" href="#${k}/sop/${s[2]}"><i>${i+1}</i><span><b>${s[0]}</b><small>${s[1]}</small></span><em>หน้า ${s[2]} ›</em></a>`).join("")}<div class="stop">ขั้นไหนไม่ผ่าน ให้หยุด และแจ้งหัวหน้ากะ</div><div class="dl"><a href="#${k}/sop/${d.bad}">เมื่อพบความผิดปกติ</a><a href="${k}-check.pdf" target="_blank" rel="noopener">✅ Checklist พิมพ์ A4</a></div>`}</div>`; if(!n) scrollTo(0,0); }
   if(n){ const e=document.getElementById((t==="slide"?"s":"p")+n); if(e) e.scrollIntoView(); } }
 addEventListener("hashchange",go); go();
 </script></body></html>
