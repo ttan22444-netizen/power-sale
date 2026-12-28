@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>คู่มือเครื่องจักร โรง 2</title><meta name="theme-color" content="#0f3d26">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:17px/1.45 system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:#f3f6f4;color:#1d2430}
+header{background:#0f3d26;color:#fff;padding:12px 16px}header h1{margin:6px 0 0;font-size:23px}header a{color:#cdeed8;display:inline-block;padding:4px 0}
+main{max-width:760px;margin:0 auto;padding:14px 12px 60px}
+a:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+.box{background:#e4eefa;border-radius:16px;padding:12px}
+.hd{background:#1d5a9e;color:#fff;border-radius:12px;padding:14px;font-weight:600}
+.bar{height:10px;border-radius:5px;background:#fff;overflow:hidden;margin:12px 2px}.bar i{display:block;height:100%;background:#1d5a9e}
+.m{display:flex;gap:12px;align-items:center;min-height:72px;background:#fff;border:1px solid #a9c6e8;border-radius:12px;padding:12px;margin-bottom:8px;color:inherit;text-decoration:none}.m:hover{filter:brightness(.97)}
+.m>i{flex:0 0 48px;height:48px;border-radius:12px;background:#d3e4f7;display:grid;place-content:center;font-size:25px;font-style:normal}
+.m>span{flex:1;min-width:0}.m b{display:block;font-size:19px;color:#174a84}.m small{display:block;font-size:15px;color:#5d6875}
+.m em{font-style:normal;font-weight:700;font-size:15px;white-space:nowrap;background:#1d5a9e;color:#fff;border-radius:8px;padding:6px 10px}
+h2{font-size:17px;color:#3f5570;margin:16px 2px 8px}
+.no{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}.no div{border:1px dashed #9db3cc;border-radius:10px;padding:8px 10px;color:#3f5570;font-size:16px;line-height:1.3}
+</style></head><body>
+<header><a href="../home/">← รวมเว็บ TG</a><h1>คู่มือเครื่องจักร โรง 2</h1></header>
+<main id="v">กำลังโหลด…</main>
+<script>
+// รายชื่อเครื่องอ่านจาก ../check/machines.json เพิ่มคู่มือ: ใส่ doc (ลิงก์) และ docs (คำอธิบาย) ในไฟล์นั้น หน้านี้เปลี่ยนตามเอง
+const V=document.getElementById("v"), esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";"), IC={MS:"⚡",PU:"💧",SS:"⚙️",CT:"🌀"}, ic=m=>IC[m.type]||"⚙️";
+fetch("../check/machines.json",{cache:"no-cache"}).then(r=>{ if(!r.ok) throw r.status; return r.json(); }).then(M=>{
+  const Y=M.filter(m=>m.doc), N=M.filter(m=>!m.doc);
+  V.innerHTML=`<div class="box"><div class="hd">รู้จักเครื่อง ชิ้นส่วน และแบบ · มีแล้ว ${Y.length} จาก ${M.length} เครื่อง</div><div class="bar"><i style="width:${Y.length/M.length*100}%"></i></div>${Y.map(m=>`<a class="m" href="${esc(m.doc)}" target="_blank" rel="noopener"><i>${ic(m)}</i><span><b>${esc(m.name)}</b><small>${esc(m.docs)}</small></span><em>เปิดอ่าน</em></a>`).join("")}${N.length?`<h2>ยังไม่มีคู่มือ ${N.length} เครื่อง</h2><div class="no">${N.map(m=>`<div>${ic(m)} ${esc(m.name)}</div>`).join("")}</div>`:""}</div>`;
+}).catch(()=>{ V.innerHTML='โหลดไม่ได้ เช็คเน็ตแล้ว <a href="">ลองใหม่</a>'; });
+</script></body></html>
