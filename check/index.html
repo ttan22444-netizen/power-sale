@@ -196,7 +196,8 @@ async function loadHis(){ const a=addD(hEnd,-13); $("his").innerHTML='<div class
   const [{data,error:e1},{data:qd,error:e2}]=await Promise.all([T,TQ].map(t=>sb.from(t).select("*").gte("check_date",a).lte("check_date",hEnd).order("check_date",{ascending:false}).limit(1000))), error=e1||e2;
   if(error){ $("his").innerHTML='<div class="card msg bad">โหลดประวัติไม่ได้ เช็คเน็ตแล้วกดแท็บอีกครั้ง</div>'; return; } hRows=data||[]; hQ=qd||[];
   const ds=[]; for(let i=0;i<14;i++) ds.push(addD(hEnd,-i));
-  $("his").innerHTML=`<div class="card"><div class="day"><div><label for="hE">ย้อนหลัง 14 วัน ถึงวันที่</label><input type="date" id="hE" value="${hEnd}" max="${bkk()}"></div><div><button class="pri" data-act="xls">📥 โหลด Excel</button></div></div><div class="msg" id="xm"></div></div>
+  $("his").innerHTML=`<div class="card"><h2>แบบฟอร์มสำหรับ Audit</h2><div style="color:var(--mut);margin-bottom:10px">PDF ขนาด A4 · 1 วัน 1 แผ่น รวมทุกเครื่อง</div><div class="day"><div><label for="fA">ตั้งแต่วันที่</label><input type="date" id="fA" value="${fA}" min="${DAY0}" max="${bkk()}"></div><div><label for="fB">ถึงวันที่</label><input type="date" id="fB" value="${fB}" min="${DAY0}" max="${bkk()}"></div></div><div class="row"><button class="pri" data-act="pdf" style="flex:1;font-size:19px;padding:15px">📄 ดาวน์โหลดแบบฟอร์ม</button></div><div class="msg" id="fm" role="status"></div></div>
+   <div class="card"><div class="day"><div><label for="hE">ย้อนหลัง 14 วัน ถึงวันที่</label><input type="date" id="hE" value="${hEnd}" max="${bkk()}"></div><div><button class="pri" data-act="xls">📥 โหลด Excel</button></div></div><div class="msg" id="xm"></div></div>
    <div class="card"><h2>แต่ละคนตรวจครบ ${MACH.length} เครื่องไหม</h2><div class="tw"><table><tr><th>ชื่อ</th>${ds.map(d=>`<th>${dm(d)}</th>`).join("")}</tr>${CREW.map(n=>`<tr><td>${esc(sn(n))}</td>${ds.map(d=>{ const k=d<QDAY0?0:doneN(hRows,hQ,d,n); return `<td>${d<QDAY0?"–":k===MACH.length?"✅":k}</td>`; }).join("")}</tr>`).join("")}</table></div><div style="color:var(--mut);font-size:15px;margin-top:8px">ตัวเลข = จำนวนเครื่องที่ตรวจแล้ว เริ่มนับ ${dm(QDAY0)}</div></div>
    <div id="hp"></div>`; paintHP(); }
 // ประวัติแยกตามชื่อคน + รูป
@@ -214,6 +215,59 @@ async function xls(b){ b.disabled=true; $("xm").textContent="กำลังท�
     const ws=XLSX.utils.aoa_to_sheet(A), wb=XLSX.utils.book_new(); ws["!cols"]=A[0].map(h=>({wch:Math.max(11,h.length+1)})); XLSX.utils.book_append_sheet(wb,ws,"ตรวจประจำวัน");
     const QL=[...hQ].filter(q=>mById(q.machine_id)).sort((a,c)=>a.check_date.localeCompare(c.check_date)||MACH.indexOf(mById(a.machine_id))-MACH.indexOf(mById(c.machine_id))||a.checked_by.localeCompare(c.checked_by)), w2=XLSX.utils.aoa_to_sheet([["วันที่","เครื่อง","เดินไหม","สภาพ","หมายเหตุ","ผู้ตรวจ","รูป"],...QL.map(q=>[q.check_date,mById(q.machine_id).name,q.state==="stop"?"ไม่เดิน":"เดิน",q.bad?"ไม่ปกติ":"ปกติ",q.note||"",q.checked_by,(q.images||[]).join(" ")])]); w2["!cols"]=[11,20,10,10,30,26,30].map(wch=>({wch})); XLSX.utils.book_append_sheet(wb,w2,"ตรวจสั้น"); XLSX.writeFile(wb,`ตรวจเครื่องจักร_โรง2_${addD(hEnd,-13)}_ถึง_${hEnd}.xlsx`); $("xm").textContent=`โหลดแล้ว ตรวจเต็ม ${L.length} รายการ · ตรวจสั้น ${QL.length} รายการ`;
   }catch(e){ $("xm").textContent=e.message||String(e); } b.disabled=false; }
+// ---------- แบบฟอร์ม PDF สำหรับ audit: 1 วัน 1 แผ่น A4 (วาดบน canvas ให้สระ/วรรณยุกต์ไทยตรง แล้วห่อเป็น PDF) ----------
+let fA=bkk(), fB=bkk(), fUrl="", fAst=null; const FMAX=31, PW=1240, PH=1754, PM=60, FF='Sarabun,"Noto Sans Thai","Leelawadee UI",Tahoma,sans-serif';
+const dmy=d=>d.split("-").reverse().join("/"), bkDay=t=>new Date(Date.parse(t)+7*36e5).toISOString().slice(0,10), full=n=>String(n||"").replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/,"");
+const formAst=()=>fAst||(fAst=(async()=>{ const B="https://cdn.jsdelivr.net/npm/@fontsource/sarabun@5/files/sarabun-";
+  await Promise.all([400,700].flatMap(w=>[["thai","U+0E01-0E5B,U+200C-200D,U+25CC"],["latin","U+0000-00FF,U+2013-2014,U+2018-201D"]].map(async([k,u])=>{ try{ document.fonts.add(await new FontFace("Sarabun",`url(${B}${k}-${w}-normal.woff2)`,{weight:String(w),unicodeRange:u}).load()); }catch(e){} })));
+  const r=await fetch("../assets/logo.svg"); if(!r.ok) throw new Error("โหลดตราช้อนไม่ได้"); const x=(await r.text()).replace("<svg ",'<svg width="830" height="902" '), im=new Image(); im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(x); await im.decode(); return im; })().catch(e=>{ fAst=null; throw e; }));
+async function dayRange(t,a,z){ const R=[]; for(let f=0;;f+=1000){ const {data,error}=await sb.from(t).select("*").gte("check_date",a).lte("check_date",z).order("check_date").order("id").range(f,f+999); if(error) throw new Error("โหลดข้อมูลไม่ได้ เช็คเน็ตแล้วลองใหม่"); R.push(...data); if(data.length<1000) return R.filter(r=>mById(r.machine_id)); } }
+function words(s){ return window.Intl&&Intl.Segmenter?[...new Intl.Segmenter("th",{granularity:"word"}).segment(s)].map(x=>x.segment):s.split(/(?<=\s)/); }
+function formDay(d,F,Q,logo,stamp){ // คืน canvas ของวันนั้น (ปกติ 1 แผ่น ถ้าเรื่องผิดปกติเยอะจะต่อแผ่นถัดไป)
+  const P=[...CREW,...new Set(F.map(r=>r.checked_by).filter(n=>!CREW.includes(n)))], out=[]; let g;
+  const T=(t,x,y,z,o={})=>{ t=String(t); g.font=`${o.b?700:400} ${z}px ${FF}`; g.fillStyle=o.c||"#111"; let w=g.measureText(t).width; if(o.w&&w>o.w){ z*=o.w/w; g.font=`${o.b?700:400} ${z}px ${FF}`; w=g.measureText(t).width; } g.fillText(t,o.a==="c"?x-w/2:o.a==="r"?x-w:x,y); };
+  const R=(x,y,w,h,f)=>{ if(f){ g.fillStyle=f; g.fillRect(x,y,w,h); } g.strokeStyle="#333"; g.lineWidth=1.3; g.strokeRect(x,y,w,h); };
+  const mark=(x,y,bad)=>{ g.strokeStyle=bad?"#c00000":"#111"; g.lineWidth=bad?4:3.2; g.lineCap="round"; g.beginPath(); if(bad){ g.moveTo(x-8,y-8); g.lineTo(x+8,y+8); g.moveTo(x+8,y-8); g.lineTo(x-8,y+8); }else{ g.moveTo(x-9,y); g.lineTo(x-2,y+7); g.lineTo(x+10,y-8); } g.stroke(); };
+  const W=PW-2*PM, FY=PH-300; // เส้นบนของกล่องลงชื่อท้ายแผ่น
+  const wrap=(s,z,w,end)=>{ g.font=`400 ${z}px ${FF}`; const L=[]; const S=s.split("\n"); S.forEach((para,pi)=>{ let l=""; for(const k of [...words(para),...(pi===S.length-1?["  "+end]:[])]){ if(l&&g.measureText(l+k).width>w){ L.push(l); l=k.trimStart(); } else l+=k; while(g.measureText(l).width>w){ let n=l.length-1; while(n>1&&(g.measureText(l.slice(0,n)).width>w||/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(l[n]))) n--; L.push(l.slice(0,n)); l=l.slice(n); } } L.push(l); }); return L; };
+  const page=()=>{ const c=document.createElement("canvas"); c.width=PW*2; c.height=PH*2; g=c.getContext("2d"); g.scale(2,2); g.fillStyle="#fff"; g.fillRect(0,0,PW,PH); out.push(c);
+    R(PM,50,W,136); R(PM,50,140,136); R(PM+W-270,50,270,136); g.drawImage(logo,PM+70-49,65,98,106.5);
+    const mx=PM+140+(W-410)/2; T("บริษัท น้ำตาลเกษตรผล จำกัด",mx,92,25,{b:1,a:"c"}); T("แบบบันทึกการตรวจเครื่องจักรประจำวัน",mx,131,30,{b:1,a:"c",w:W-430}); T("ไฟฟ้าผลิต โรง 2",mx,166,22,{a:"c"});
+    ["เลขที่เอกสาร","Rev.","หน้า"].forEach((t,i)=>{ const y=50+i*136/3; if(i){ g.beginPath(); g.moveTo(PM+W-270,y); g.lineTo(PM+W,y); g.stroke(); } T(t,PM+W-260,y+30,19); });
+    T("วันที่ตรวจ "+dmy(d),PM,224,23,{b:1}); return 244; };
+  let y=page();
+  const cN=46, cM=212, cR=142, cP=(W-cN-cM-cR)/P.length, X=i=>PM+cN+cM+i*cP, xR=PM+W-cR, H=62;
+  R(PM,y,cN,H,"#e9eceb"); T("ที่",PM+cN/2,y+38,20,{b:1,a:"c"}); R(PM+cN,y,cM,H,"#e9eceb"); T("เครื่องจักร",PM+cN+12,y+38,20,{b:1});
+  P.forEach((n,i)=>{ R(X(i),y,cP,H,"#e9eceb"); const [a,...b]=full(n).split(/\s+/); T(a,X(i)+cP/2,y+27,20,{b:1,a:"c",w:cP-8}); T(b.join(" "),X(i)+cP/2,y+50,17,{a:"c",w:cP-8}); });
+  R(xR,y,cR,H,"#e9eceb"); T("ผลรวม",xR+cR/2,y+38,20,{b:1,a:"c"}); y+=H;
+  const h=46, notes=[];
+  MACH.forEach((m,k)=>{ R(PM,y,cN,h); T(k+1,PM+cN/2,y+30,19,{a:"c"}); R(PM+cN,y,cM,h); T(m.name,PM+cN+12,y+30,20,{w:cM-18}); let any=0, bad=0;
+    P.forEach((n,i)=>{ const f=qOf(F,d,m.id,n), q=qOf(Q,d,m.id,n), r=f||q, x=X(i); R(x,y,cP,h,f?"#f1f3f2":""); if(!r){ T("–",x+cP/2,y+30,19,{a:"c",c:"#777"}); return; }
+      const b=(f&&f.bad_count>0)||(q&&q.bad); any++; if(b) bad++; mark(x+cP*.2,y+23,b); const ud=bkDay(r.updated_at);
+      T((f?"เต็ม":"สั้น")+(r.state==="stop"?" · หยุด":""),x+cP*.36,y+21,16,{b:!!f,w:cP*.61}); T((ud===d?"":dm(ud)+" ")+hm(r.updated_at),x+cP*.36,y+39,15,{c:"#444",w:cP*.61});
+      [f,q].forEach(z=>{ if(!z) return; const zb=z===f?z.bad_count>0:z.bad; if(!zb&&!z.note) return; const it=z===f?badOf(z,m).map(v=>v.t).join(", "):"", pn=(z.images||[]).filter(okImg).length;
+        notes.push({m,b:zb,t:[it,(z.note||"").trim()].filter(Boolean).join(" — ")||"ไม่ได้ระบุรายละเอียด",by:full(n)+(z===f&&sub2(z)?` (ตรวจแทน ${tn(z.owner)})`:"")+(pn?` · รูปในเว็บ ${pn} รูป`:"")}); }); });
+    const nd=CREW.filter(n=>isDone(F,Q,d,m,n)).length; R(xR,y,cR,h); T(!any?"ไม่มีบันทึก":bad?"ผิดปกติ":"ปกติ",xR+cR/2,y+(d<QDAY0?30:21),18,{b:1,a:"c",c:bad?"#c00000":"#111"}); if(d>=QDAY0) T(`ตรวจแล้ว ${nd}/${CREW.length} คน`,xR+cR/2,y+40,15,{a:"c",c:"#444"}); y+=h; });
+  R(PM,y,cN+cM,58); T("ลงชื่อผู้ตรวจ",PM+cN+12,y+36,20,{b:1}); P.forEach((n,i)=>R(X(i),y,cP,58)); R(xR,y,cR,58); y+=58;
+  y+=26; mark(PM+12,y-6); T("ปกติ",PM+30,y,17); mark(PM+92,y-6,true); T("ผิดปกติ",PM+110,y,17); T("–  ไม่มีบันทึก     เต็ม = ตรวจทุกรายการ     สั้น = ดูสภาพรวม     หยุด = เครื่องไม่เดิน     เวลา = บันทึกล่าสุดในเว็บ",PM+186,y,17,{w:W-186}); y+=40;
+  const head=c=>{ T("สิ่งผิดปกติและหมายเหตุ"+(c?" (ต่อ)":""),PM,y,22,{b:1}); y+=14; }; head();
+  if(!notes.length){ y+=26; T(F.length||Q.length?"ไม่มีรายการผิดปกติในบันทึกของวันนี้":"ไม่มีบันทึกการตรวจของวันนี้",PM+12,y,20); }
+  notes.sort((a,b)=>b.b-a.b||MACH.indexOf(a.m)-MACH.indexOf(b.m));
+  for(const n of notes){ const L=wrap(n.t,18,W-292,`[${n.by}]`); L.forEach((l,i)=>{ if(y+30>FY-14){ y=page()+26; head(true); i=0; } y+=26; if(!i){ T(n.b?"ผิดปกติ":"หมายเหตุ",PM+12,y,18,{b:1,c:n.b?"#c00000":"#111"}); T(n.m.name,PM+96,y,18,{b:1,w:176}); } T(l,PM+286,y,18); }); y+=5; }
+  ["ผู้ทบทวน","ผู้อนุมัติ"].forEach((t,i)=>{ const x=PM+i*W/2, w=W/2; R(x,FY,w,200); T(t,x+w/2,FY+32,21,{b:1,a:"c"}); ["ลงชื่อ","ชื่อ–สกุล","ตำแหน่ง","วันที่"].forEach((l,k)=>{ const yy=FY+78+k*34; T(l,x+40,yy,18); g.strokeStyle="#777"; g.lineWidth=1; g.setLineDash([2,4]); g.beginPath(); g.moveTo(x+130,yy+3); g.lineTo(x+w-40,yy+3); g.stroke(); g.setLineDash([]); }); });
+  out.forEach((c,i)=>{ g=c.getContext("2d"); T(`${i+1} / ${out.length}`,PM+W-150,171,19); T("ข้อมูลจากเว็บตรวจเครื่องจักรประจำวัน โรง 2 · ออกเอกสาร "+stamp,PM,PH-62,16,{c:"#555"}); });
+  return out; }
+function pdfWrap(J){ const E=new TextEncoder(), parts=[], off=[]; let n=0; const put=x=>{ const u=typeof x==="string"?E.encode(x):x; parts.push(u); n+=u.length; }, obj=(i,...x)=>{ off[i]=n; put(i+" 0 obj\n"); x.forEach(put); put("\nendobj\n"); };
+  put("%PDF-1.4\n"); obj(1,"<</Type/Catalog/Pages 2 0 R>>"); obj(2,`<</Type/Pages/Count ${J.length}/Kids[${J.map((_,i)=>3+i*3+" 0 R").join(" ")}]>>`);
+  J.forEach((j,i)=>{ const o=3+i*3, c="q 595.28 0 0 841.89 0 0 cm /I Do Q"; obj(o,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I ${o+1} 0 R>>>>/Contents ${o+2} 0 R>>`); obj(o+1,`<</Type/XObject/Subtype/Image/Width ${PW*2}/Height ${PH*2}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>stream\n`,j,"\nendstream"); obj(o+2,`<</Length ${c.length}>>stream\n${c}\nendstream`); });
+  const x=n; put(`xref\n0 ${off.length}\n0000000000 65535 f \n`+off.slice(1).map(v=>String(v).padStart(10,"0")+" 00000 n \n").join("")+`trailer<</Size ${off.length}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`); return new Blob(parts,{type:"application/pdf"}); }
+async function pdf(b){ const say2=(t,c="")=>{ const e=$("fm"); if(e){ e.className="msg "+c; e.textContent=t; } }; let a=fA, z=fB; if(a>z) [a,z]=[z,a]; if(a<DAY0) a=DAY0; if(z>bkk()) z=bkk();
+  if(a>z) return say2(`เว็บเริ่มใช้ ${dmy(DAY0)} ไม่มีข้อมูลก่อนหน้านั้น`,"bad"); const ds=[]; for(let d=a;d<=z;d=addD(d,1)) ds.push(d); if(ds.length>FMAX) return say2(`เลือกได้ครั้งละไม่เกิน ${FMAX} วัน`,"bad");
+  b.disabled=true; say2("กำลังทำไฟล์…");
+  try{ const [logo,F,Q]=await Promise.all([formAst(),dayRange(T,a,z),dayRange(TQ,a,z)]), J=[], now=new Date().toISOString(), stamp=dmy(bkDay(now))+" "+hm(now)+" น.";
+    for(let i=0;i<ds.length;i++){ const d=ds[i]; for(const c of formDay(d,F.filter(r=>r.check_date===d),Q.filter(r=>r.check_date===d),logo,stamp)){ const B=await new Promise(k=>c.toBlob(k,"image/jpeg",.88)); if(!B) throw new Error("ทำไฟล์ไม่สำเร็จ ลองเลือกจำนวนวันให้น้อยลง"); J.push(new Uint8Array(await B.arrayBuffer())); c.width=c.height=0; } if(ds.length>1) say2(`กำลังทำไฟล์… ${i+1}/${ds.length} วัน`); }
+    if(fUrl) URL.revokeObjectURL(fUrl); fUrl=URL.createObjectURL(pdfWrap(J)); const l=document.createElement("a"); l.href=fUrl; l.download=`แบบฟอร์มตรวจเครื่องจักร_โรง2_${a}${a===z?"":"_ถึง_"+z}.pdf`; l.textContent="กดที่นี่ถ้าไฟล์ไม่โหลดเอง"; document.body.appendChild(l); l.click(); say2(`ดาวน์โหลดแล้ว ${ds.length} วัน ${J.length} แผ่น\n`,"ok"); const e=$("fm"); e?e.appendChild(l):l.remove();
+  }catch(e){ say2(e.message||String(e),"bad"); } b.disabled=false; }
 // ---------- ผิดปกติ: โชว์ทุกวันตั้งแต่เริ่มใช้เว็บ ใหม่สุดอยู่บน ทีละ 30 วัน ----------
 const DAY0="2026-12-26"; let bN=30, bSeq=0;
 const issue=r=>{ const m=mById(r.machine_id); return `<div class="iss"><b>${esc(m.name)}</b>${r.items?`<div>${badOf(r,m).map(i=>i.t).join(", ")}</div>`:""}<div>${esc(r.note)}</div><small style="color:var(--mut)">${esc(r.checked_by)}${sub2(r)?` (ตรวจแทน ${esc(tn(r.owner))})`:""}${r.items?"":" · ตรวจสั้น"}</small><div class="ph">${(r.images||[]).filter(okImg).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="รูปที่แนบ"></a>`).join("")}</div></div>`; };
@@ -229,9 +283,9 @@ document.addEventListener("click",async e=>{ const b=e.target.closest("button");
   if(d.hp){ hP=d.hp; paintHP(); return; }
   if(d.me){ setMe(d.me); return; }
   if(d.st){ cur.state=d.st; cur.q?paintQ():paintF(); return; } if(d.v){ cur.items[b.closest(".it").dataset.i]=d.v; paintF(); return; } if(d.rm!==undefined){ cur.files.splice(+d.rm,1); paintPh(); return; }
-  if(d.act==="back"){ if(busy) return; cur=null; $("form").hidden=true; $("list").hidden=false; paintList(); } if(d.act==="badmore"){ b.disabled=true; bN+=30; loadBad(); return; } if(d.act==="cp"){ copyLine(); return; } if(d.act==="reload") loadDay(); if(d.act==="chg"){ me=""; paintList(); scrollTo(0,0); } if(d.act==="oth"){ const v=$("oth").value, n=v==="*"?$("oth2").value.trim():v; if(!n){ $("othM").textContent="เลือกชื่อก่อน"; return; } setMe(n); } if(d.act==="pic") $("fl").click(); if(d.act==="save") save(); if(d.act==="xls") xls(b); });
+  if(d.act==="back"){ if(busy) return; cur=null; $("form").hidden=true; $("list").hidden=false; paintList(); } if(d.act==="badmore"){ b.disabled=true; bN+=30; loadBad(); return; } if(d.act==="cp"){ copyLine(); return; } if(d.act==="reload") loadDay(); if(d.act==="chg"){ me=""; paintList(); scrollTo(0,0); } if(d.act==="oth"){ const v=$("oth").value, n=v==="*"?$("oth2").value.trim():v; if(!n){ $("othM").textContent="เลือกชื่อก่อน"; return; } setMe(n); } if(d.act==="pic") $("fl").click(); if(d.act==="save") save(); if(d.act==="xls") xls(b); if(d.act==="pdf") pdf(b); });
 document.addEventListener("change",async e=>{ const t=e.target;
-  if(t.id==="dDay"&&t.value){ day=t.value>bkk()?bkk():t.value; loadDay(); } if(t.id==="hE"&&t.value){ hEnd=t.value; loadHis(); } if(t.id==="oth") $("othB").hidden=t.value!=="*";
+  if(t.id==="dDay"&&t.value){ day=t.value>bkk()?bkk():t.value; loadDay(); } if(t.id==="hE"&&t.value){ hEnd=t.value; loadHis(); } if(t.id==="fA"&&t.value) fA=t.value; if(t.id==="fB"&&t.value) fB=t.value; if(t.id==="oth") $("othB").hidden=t.value!=="*";
   if(t.id==="fl"){ const fs=[...t.files], c=cur; t.value=""; for(const f of fs){ try{ const b=await shrink(f); if(cur!==c) return; c.files.push({b,u:URL.createObjectURL(b)}); }catch(x){ say(x.message,"bad"); } } paintPh(); } });
 loadDay(); if(location.hash==="#tab-lib") location.replace("../home/"); // แท็บห้องสมุดย้ายไปหน้ารวมเว็บแล้ว
 </script></body></html>
