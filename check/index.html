@@ -242,14 +242,14 @@ function formDay(d,F,Q,logo,stamp){ // คืน canvas ของวันนั
   R(xR,y,cR,H,"#e9eceb"); T("ผลรวม",xR+cR/2,y+38,20,{b:1,a:"c"}); y+=H;
   const h=46, notes=[];
   MACH.forEach((m,k)=>{ R(PM,y,cN,h); T(k+1,PM+cN/2,y+30,19,{a:"c"}); R(PM+cN,y,cM,h); T(m.name,PM+cN+12,y+30,20,{w:cM-18}); let any=0, bad=0;
-    P.forEach((n,i)=>{ const f=qOf(F,d,m.id,n), q=qOf(Q,d,m.id,n), r=f||q, x=X(i); R(x,y,cP,h,f?"#f1f3f2":""); if(!r){ T("–",x+cP/2,y+30,19,{a:"c",c:"#777"}); return; }
+    P.forEach((n,i)=>{ const f=qOf(F,d,m.id,n), q=qOf(Q,d,m.id,n), r=f||q, x=X(i); R(x,y,cP,h); if(!r){ T("–",x+cP/2,y+30,19,{a:"c",c:"#777"}); return; }
       const b=(f&&f.bad_count>0)||(q&&q.bad); any++; if(b) bad++; mark(x+cP*.2,y+23,b); const ud=bkDay(r.updated_at);
-      T((f?"เต็ม":"สั้น")+(r.state==="stop"?" · หยุด":""),x+cP*.36,y+21,16,{b:!!f,w:cP*.61}); T((ud===d?"":dm(ud)+" ")+hm(r.updated_at),x+cP*.36,y+39,15,{c:"#444",w:cP*.61});
+      const st=r.state==="stop"; if(st) T("หยุด",x+cP*.36,y+21,16,{w:cP*.61}); T((ud===d?"":dm(ud)+" ")+hm(r.updated_at),x+cP*.36,y+(st?39:30),st?15:17,{c:"#444",w:cP*.61});
       [f,q].forEach(z=>{ if(!z) return; const zb=z===f?z.bad_count>0:z.bad; if(!zb&&!z.note) return; const it=z===f?badOf(z,m).map(v=>v.t).join(", "):"", pn=(z.images||[]).filter(okImg).length;
         notes.push({m,b:zb,t:[it,(z.note||"").trim()].filter(Boolean).join(" — ")||"ไม่ได้ระบุรายละเอียด",by:full(n)+(z===f&&sub2(z)?` (ตรวจแทน ${tn(z.owner)})`:"")+(pn?` · รูปในเว็บ ${pn} รูป`:"")}); }); });
     const nd=CREW.filter(n=>isDone(F,Q,d,m,n)).length; R(xR,y,cR,h); T(!any?"ไม่มีบันทึก":bad?"ผิดปกติ":"ปกติ",xR+cR/2,y+(d<QDAY0?30:21),18,{b:1,a:"c",c:bad?"#c00000":"#111"}); if(d>=QDAY0) T(`ตรวจแล้ว ${nd}/${CREW.length} คน`,xR+cR/2,y+40,15,{a:"c",c:"#444"}); y+=h; });
   R(PM,y,cN+cM,58); T("ลงชื่อผู้ตรวจ",PM+cN+12,y+36,20,{b:1}); P.forEach((n,i)=>R(X(i),y,cP,58)); R(xR,y,cR,58); y+=58;
-  y+=26; mark(PM+12,y-6); T("ปกติ",PM+30,y,17); mark(PM+92,y-6,true); T("ผิดปกติ",PM+110,y,17); T("–  ไม่มีบันทึก     เต็ม = ตรวจทุกรายการ     สั้น = ดูสภาพรวม     หยุด = เครื่องไม่เดิน     เวลา = บันทึกล่าสุดในเว็บ",PM+186,y,17,{w:W-186}); y+=40;
+  y+=26; mark(PM+12,y-6); T("ปกติ",PM+30,y,17); mark(PM+92,y-6,true); T("ผิดปกติ",PM+110,y,17); T("–  ไม่มีบันทึก     หยุด = เครื่องไม่เดิน     เวลา = บันทึกล่าสุดในเว็บ",PM+186,y,17,{w:W-186}); y+=40;
   const head=c=>{ T("สิ่งผิดปกติและหมายเหตุ"+(c?" (ต่อ)":""),PM,y,22,{b:1}); y+=14; }; head();
   if(!notes.length){ y+=26; T(F.length||Q.length?"ไม่มีรายการผิดปกติในบันทึกของวันนี้":"ไม่มีบันทึกการตรวจของวันนี้",PM+12,y,20); }
   notes.sort((a,b)=>b.b-a.b||MACH.indexOf(a.m)-MACH.indexOf(b.m));
