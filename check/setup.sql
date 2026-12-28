@@ -18,3 +18,14 @@ create policy "mo_read" on public.machine_owner for select to anon using (true);
 create policy "mo_insert" on public.machine_owner for insert to anon with check (true);
 create policy "mo_update" on public.machine_owner for update to anon using (true) with check (true);
 alter table public.machine_check add column if not exists owner text;
+-- (28 ธ.ค. 2026) ตรวจแบบสั้น: 5 คนตรวจเครื่องที่ไม่ใช่เครื่องหลักของตัวเอง — 1 คน 1 เครื่อง 1 แถวต่อวัน
+create table if not exists public.machine_quick (
+  id bigint generated always as identity primary key,
+  check_date date not null, machine_id text not null, machine_name text, checked_by text not null,
+  state text not null, bad boolean not null default false, note text, images jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  unique (check_date, machine_id, checked_by));
+alter table public.machine_quick enable row level security;
+create policy "mq_read" on public.machine_quick for select to anon using (true);
+create policy "mq_insert" on public.machine_quick for insert to anon with check (true);
+create policy "mq_update" on public.machine_quick for update to anon using (true) with check (true);
