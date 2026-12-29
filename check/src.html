@@ -6,7 +6,7 @@
 :root{--bg:#f3f6f4;--card:#fff;--ink:#1d2430;--mut:#5d6875;--pri:#15803d;--soft:#eaf6ee;--bad:#c0392b;--badbg:#fdecea;--line:#dfe5e1}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.45}
-header{background:#0f3d26;color:#fff;padding:12px 16px 0}header h1{margin:0;font-size:20px}
+header{background:#0f3d26;color:#fff;padding:12px 16px 0}header .hm{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;text-decoration:none;font-size:16px;font-weight:700;border-radius:999px;padding:7px 15px;margin-bottom:9px}header .hm:focus-visible{outline:3px solid #fff}header h1{margin:0;font-size:20px}
 nav{display:flex;gap:4px;margin-top:10px}nav button{background:none;color:#cdeed8;border-radius:8px 8px 0 0;padding:10px 13px;white-space:nowrap}nav button.on{background:var(--bg);color:var(--ink);font-weight:700}
 main{max-width:760px;margin:0 auto;padding:12px 12px 60px}
 button{font:inherit;border:0;border-radius:10px;padding:11px 16px;background:#e3e9e5;color:var(--ink);cursor:pointer}
@@ -50,7 +50,7 @@ details.mc{margin:0;color:var(--ink);background:#fff;border:1px solid var(--line
 .mm{display:block;color:var(--mut);font-size:14px;margin-top:3px}.mm.more{color:#0f5c33;font-weight:700}.mc[open] .more{display:none}
 .mc .md{font-size:17px;white-space:normal;padding:0 14px 8px;border-top:1px solid var(--line)}
 </style></head><body>
-<header><h1>🔎 ตรวจเครื่องจักรประจำวัน โรง 2</h1><nav><button data-tab="chk" class="on">ตรวจ</button><button data-tab="bad">ผิดปกติ</button><button data-tab="his">ประวัติ</button></nav></header>
+<header><a class="hm" href="../home/">← รวมเว็บ TG</a><h1>🔎 ตรวจเครื่องจักรประจำวัน โรง 2</h1><nav><button data-tab="chk" class="on">ตรวจ</button><button data-tab="bad">ผิดปกติ</button><button data-tab="his">ประวัติ</button></nav></header>
 <main>
 <section id="chk"><div id="list"></div><div id="form" hidden></div></section>
 <section id="bad" hidden></section>
@@ -307,6 +307,7 @@ async function loadBad(){ const q=++bSeq, end=bkk(); let a=addD(end,1-bN); if(a<
   const B=[...L.filter(r=>r.bad_count>0),...Q].sort((x,y)=>y.check_date.localeCompare(x.check_date)||String(y.updated_at).localeCompare(String(x.updated_at))), G=new Map(); B.forEach(r=>G.set(r.machine_id,[...(G.get(r.machine_id)||[]),r]));
   $("bad").innerHTML=`<div class="card"><h2>ผิดปกติ ${G.size} เครื่อง · ${B.length} เคส</h2><div style="color:var(--mut)">ตั้งแต่ ${dm(a)} ถึง ${dm(end)}</div></div>`+`<div class="mcs">${[...G].map(([id,C])=>mcard(id,C,end)).join("")}</div>`+(a>DAY0?'<button data-act="badmore" style="width:100%">ดูวันก่อนหน้านี้</button>':""); }
 function tab(t){ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("chk").hidden=t!=="chk"; $("his").hidden=t!=="his"; $("bad").hidden=t!=="bad"; if(t==="bad"){ bN=30; loadBad(); } if(t==="his") loadHis(); if(t==="chk"&&!cur&&!$("list").querySelector(".msg.bad:not(:empty)")) paintList(); }
+document.addEventListener("click",e=>{ if(cur&&e.target.closest(".hm")&&!confirm("ยังไม่ได้กดบันทึก จะออกจากหน้านี้ไหม")) e.preventDefault(); });
 document.addEventListener("click",async e=>{ const b=e.target.closest("button"); if(!b) return; const d=b.dataset;
   if(d.tab){ tab(d.tab); return; } if(d.open){ openAny(d.open); return; } if(d.full){ if(!busy) openM(d.full); return; } if(d.qv){ cur.res=d.qv; paintQ(); return; }
   if(d.hp){ hP=d.hp; paintHP(); return; }

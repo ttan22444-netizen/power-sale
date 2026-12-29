@@ -23,6 +23,7 @@
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
   header{background:#0d2a4a;color:#fff;padding:12px 16px 0}
+  header .hm{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;text-decoration:none;font-size:16px;font-weight:700;border-radius:999px;padding:7px 15px;margin-bottom:9px}header .hm:focus-visible{outline:3px solid #fff}
   header h1{margin:0;font-size:19px} header small{opacity:.8}
   nav{display:flex;gap:4px;margin-top:10px;overflow-x:auto}
   nav button{background:transparent;color:#cfe0f5;border-radius:8px 8px 0 0;padding:10px 14px;white-space:nowrap}
@@ -111,6 +112,7 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
 </head>
 <body>
 <header>
+  <a class="hm" href="/power-sale/home/">← รวมเว็บ TG</a>
   <h1>⚡ ขายไฟ โรงงาน 3 (MWh)</h1>
   <small>ฤดูหีบ 26/27 · เป้า 70 MWh/วัน (3 MWh/ชม.) · ไม่ต้องล็อกอิน</small>
   <nav>
