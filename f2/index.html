@@ -813,6 +813,16 @@ function evalMeters(){
   const d=Object.fromEntries(MTR.map(k=>[k,pk(k)!=null?v[k]-pk(k):null]));
   const down=MTR.filter(k=>d[k]!=null&&d[k]<0);
   const sale = MTR.every(k=>d[k]!=null) ? d.m_52g-d.m_idf-d.m_ref-d.m_acb : net-prev.meter_kwh, mw=h>0?sale/1000/h:0;
+  // กันกรอกเลขผิด: เทียบรอบก่อนหน้าและรอบถัดไป — เลขลดลง หรือเฉลี่ยเกิน MAX_MW = บันทึกไม่ได้
+  const odd=(a,b,ta,tb)=>{ const out=[], hh=(tb-ta)/3.6e6; if(MTR.some(k=>a[k]==null||b[k]==null)) return out;
+    MTR.forEach(k=>{ if(+b[k]<+a[k]) out.push(`${nmN[k]} ลดลงจาก ${+a[k]} เป็น ${+b[k]}`); });
+    const w=MTR.reduce((x,k)=>x+(k==="m_52g"?1:-1)*(+b[k]-+a[k])*MTR_MULT,0)/1000/hh;
+    if(!out.length && Math.abs(w)>MAX_MW) out.push(`เฉลี่ย ${f(w,2)} MW เกิน ${MAX_MW} MW`); return out; };
+  const e1=odd(prev,store,ts(prev),t), e2=nx?odd(store,nx,t,ts(nx)):[];
+  if(e1.length||e2.length){ mtr=null; $("reasonBox").style.display="none";
+    const part=(e,r,w)=>e.length?`\nเทียบ${w} (${dmy(r.rec_date)} ${r.rec_time})\n${e.map(x=>"• "+x).join("\n")}`:"";
+    show(`<b>❌ เลขมิเตอร์ไม่ถูกต้อง ยังบันทึกไม่ได้</b>${part(e1,prev,"รอบก่อน")}${part(e2,nx||{},"รอบถัดไป")}\nตรวจจำนวนหลักและจุดทศนิยมอีกครั้ง ถ้ารอบนี้ถูกแล้ว ให้แก้รอบที่เทียบในแท็บรายการก่อน`,"bad");
+    return checkSave(); }
   mtr={...store,net,sale};
   const line=k=>d[k]!=null?`${nm[k]} ${d[k].toLocaleString()} kWh`:"";
   let t1=`ช่วง ${prev.rec_time} → ${fT()} (${f(h,1)} ชม.)\n${line("m_52g")}\nโหลด: ${[line("m_idf"),line("m_ref"),line("m_acb")].filter(Boolean).join(" · ")}\n`;
