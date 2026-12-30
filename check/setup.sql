@@ -32,3 +32,13 @@ create policy "mq_update" on public.machine_quick for update to anon using (true
 -- (28 ธ.ค. 2026) เครื่องที่ดูแลร่วมกัน ต้องตรวจเต็มทั้ง 2 คน — เปลี่ยนเป็น 1 คน 1 เครื่อง 1 แถวต่อวัน
 alter table public.machine_check drop constraint if exists machine_check_check_date_machine_id_key;
 alter table public.machine_check add constraint machine_check_day_machine_by_key unique (check_date, machine_id, checked_by);
+-- (31 ธ.ค. 2026) ซ่อมแล้ว: ปิดเคสผิดปกติทีละอาการ — กดผิดใช้ voided_at (ไม่ลบแถว)
+create table if not exists public.machine_fix (
+  id bigint generated always as identity primary key,
+  machine_id text not null, machine_name text, symptoms jsonb not null default '[]'::jsonb,
+  fixed_date date not null, fixed_by text not null, note text not null, images jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(), voided_at timestamptz);
+alter table public.machine_fix enable row level security;
+create policy "mf_read" on public.machine_fix for select to anon using (true);
+create policy "mf_insert" on public.machine_fix for insert to anon with check (true);
+create policy "mf_update" on public.machine_fix for update to anon using (true) with check (true);
